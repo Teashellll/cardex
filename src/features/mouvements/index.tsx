@@ -1,0 +1,47 @@
+import { useMemo, useState } from 'react'
+import type { FeatureModule } from '../../app/module.ts'
+import { useTable } from '../../data/db.ts'
+import { DEMO } from '../../data/env.ts'
+import { openAdd } from '../../shared/AddSheet.tsx'
+import { openAsset } from '../../shared/AssetSheet.tsx'
+import { assetSubtitle } from '../../shared/labels.ts'
+import { CardImage } from '../../ui/CardImage.tsx'
+import { Button, Empty, Segmented } from '../../ui/kit.tsx'
+import { Download, Plus, ReceiptText } from '../../ui/icons.ts'
+import { longDate, money, plural, shortDate } from '../../core/format.ts'
+import { byDate } from '../../core/portfolio.ts'
+import { saveFile } from '../../shared/files.ts'
+import type { Asset, Transaction } from '../../core/types.ts'
+
+const amount = (t: Transaction) => t.qty * t.unitPrice + (t.type === 'buy' ? t.fees : -t.fees)
+
+/** CSV lisible par Excel en français : point-virgule, virgule décimale, et protection contre les formules. */
+export function toCsv(txs: Transaction[], assets: Map<string, Asset>) {
+  const n = (x: number) => String(x).replace('.', ','), q = (s = '') => `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`
+  const head = 'Date;Type;Nom;Détail;Quantité;Prix unitaire;Frais;Total;État;Langue;Note'
+  return '\ufeff' + [head, ...txs.map((t) => { const a = assets.get(t.assetId); return [t.date, t.type === 'buy' ? 'Achat' : 'Vente', q(a?.name), q(a && assetSubtitle(a)), t.qty, n(t.unitPrice), n(t.fees), n(Math.round(amount(t) * 100) / 100), t.condition ?? '', t.lang ?? '', q(t.note)].join(';') })].join('\r\n')
+}
+
+function Page() {
+  const txs = useTable('transactions'), assets = useTable('assets')
+  const [f, setF] = useState<'all' | 'buy' | 'sell'>('all'), [limit, setLimit] = useState(100)
+  const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets])
+  const list = useMemo(() => txs.filter((t) => f === 'all' || t.type === f).sort(byDate).reverse(), [txs, f])
+  const months = useMemo(() => {
+    const m = new Map<string, Transaction[]>()
+    for (const t of list.slice(0, limit)) { const k = t.date.slice(0, 7); (m.get(k) ?? m.set(k, []).get(k)!).push(t) }
+    return [...m]
+  }, [list, limit])
+  if (!txs.length) return <div className="page"><Empty icon={ReceiptText} title="Aucun achat enregistré"><p>Tous tes achats et tes ventes apparaîtront ici, mois par mois.</p><Button kind="primary" icon={Plus} onClick={() => openAdd()}>Ajouter un achat</Button></Empty></div>
+  const sum = (k: string, type: string) => txs.filter((t) => t.date.startsWith(k) && t.type === type).reduce((s, t) => s + amount(t), 0)
+  return <div className="page">
+    <header className="pagehead"><h1>Achats et ventes</h1>{!DEMO && <Button icon={Download} onClick={() => saveFile('cardex-mouvements.csv', toCsv([...txs].sort(byDate), byId), 'text/csv')}>Exporter pour Excel</Button>}</header>
+    <div className="tools"><Segmented label="Type" value={f} onChange={setF} options={[['all', 'Tout'], ['buy', 'Achats'], ['sell', 'Ventes']]} /><span className="muted">{plural(list.length, 'mouvement')}</span></div>
+    {months.map(([k, l]) => <section className="section" key={k}>
+      <header><h2>{new Date(`${k}-15T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h2><span className="muted">Achats {money(sum(k, 'buy'))}{sum(k, 'sell') ? `, ventes ${money(sum(k, 'sell'))}` : ''}</span></header>
+      <ul className="movers wide">{l.map((t) => { const a = byId.get(t.assetId); return <li key={t.id}><button type="button" onClick={() => openAsset(t.assetId)}><CardImage card={a ?? { name: '?' }} /><span><b>{a?.name ?? 'Fiche supprimée'}</b><small title={longDate(t.date)}>{t.type === 'buy' ? 'Achat' : 'Vente'} du {shortDate(t.date)}, {t.qty} × {money(t.unitPrice)}</small></span><span className="num"><b>{t.type === 'sell' ? '+' : ''}{money(amount(t))}</b></span></button></li> })}</ul>
+    </section>)}
+    {list.length > limit && <div className="row center"><Button onClick={() => setLimit(limit + 100)}>Afficher la suite</Button></div>}
+  </div>
+}
+export default { id: 'achats', label: 'Achats', icon: ReceiptText, order: 50, nav: 'more', Page } satisfies FeatureModule

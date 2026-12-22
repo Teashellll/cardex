@@ -1,0 +1,1 @@
+export default { id: 'vitrine', order: 2, name: 'Vitrine', description: 'Épuré et lumineux, un grand aplat cobalt, les cartes en vedette.', swatches: ['#1b3fe0', '#ffffff', '#0c1233'] as [string, string, string], bar: { light: '#1b3fe0', dark: '#0a0e24' } }

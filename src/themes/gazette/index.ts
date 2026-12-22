@@ -1,0 +1,1 @@
+export default { id: 'gazette', order: 3, name: 'Gazette', description: 'Page de bourse sur papier saumon, dense, angles droits, chiffres alignés.', swatches: ['#fbdcc8', '#0b6b72', '#2a1c1f'] as [string, string, string], bar: { light: '#fbdcc8', dark: '#2a1c1f' } }

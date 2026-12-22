@@ -1,0 +1,12 @@
+@import '@fontsource-variable/instrument-sans/index.css';
+:root[data-style='vitrine'] {
+  --font: 'Instrument Sans Variable', system-ui, sans-serif; --font-num: var(--font); --font-head: var(--font); --head-weight: 650;
+  --bg: light-dark(#ffffff, #0a0e24); --surface: light-dark(#ffffff, #131938); --sunk: light-dark(#eef0f8, #1a2147); --ink: light-dark(#0c1233, #f1f3ff); --ink-2: light-dark(#565d7e, #a7afd6);
+  --line: light-dark(#dde0ee, #29315e); --accent: light-dark(#1b3fe0, #8ea4ff); --on-accent: light-dark(#ffffff, #0a0e24);
+  --up: light-dark(#0b7a4b, #5fd39b); --down: light-dark(#c22a3a, #ff8e96);
+  --hero: light-dark(#1b3fe0, #1a2f9e); --on-hero: #ffffff; --hero-2: #d6deff; --hero-line: #ffffff40;
+  --hero-c1: #ffffff; --hero-c2: #9fb4ff; --hero-up: #a8f5cf; --hero-down: #ffd0cf;
+  --c1: light-dark(#1b3fe0, #8ea4ff); --radius: 16px; --radius-s: 10px; --bw: 1px; --shadow: none; --gap: 16px;
+}
+:root[data-style='vitrine'] .section { border-top: 1px solid var(--line); padding-top: 18px; }
+:root[data-style='vitrine'] .cardimg { box-shadow: 0 1px 2px #0c123326, 0 8px 18px -8px #0c123359; }

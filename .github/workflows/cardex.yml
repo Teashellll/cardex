@@ -1,0 +1,60 @@
+name: Cardex
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 6 * * *' # chaque jour à 6 h 23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cardex
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Cotes des items scellés
+        continue-on-error: true
+        run: node tools/build-sealed.ts dist/data/sealed.json
+      - name: Semaine en cours
+        id: semaine
+        run: echo "n=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Photos des items scellés (une fois par semaine)
+        uses: actions/cache@v4
+        with:
+          path: cache-photos
+          key: photos-${{ steps.semaine.outputs.n }}
+      - continue-on-error: true
+        run: |
+          test -f cache-photos/photos.json || node tools/build-photos.ts cache-photos/photos.json
+          mkdir -p dist/data && cp cache-photos/photos.json dist/data/photos.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: pages
+        uses: actions/deploy-pages@v4
+      - name: Veilleur des cotes et alertes
+        env:
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          APP_URL: ${{ steps.pages.outputs.page_url }}
+        run: node tools/veilleur.ts

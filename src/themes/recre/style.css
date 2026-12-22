@@ -1,0 +1,50 @@
+@import '@fontsource-variable/rubik/index.css';
+:root[data-style='recre'] {
+  --font: 'Rubik Variable', system-ui, sans-serif; --font-num: var(--font); --font-head: var(--font); --head-weight: 800;
+  --bg: light-dark(#f6eee0, #1e1745); --surface: light-dark(#ffffff, #2e2566); --sunk: light-dark(#e6d5b8, #3b3080); --ink: light-dark(#1f1a3d, #fbf5ea); --ink-2: light-dark(#5b5478, #c3bbea);
+  --line: light-dark(#1f1a3d, #0d0927); --accent: light-dark(#b5281a, #cdab78); --on-accent: light-dark(#ffffff, #1f1a3d);
+  --up: light-dark(#08703f, #7fe3a5); --down: light-dark(#bd2414, #ff9d8f);
+  --hero: var(--bg); --on-hero: var(--ink); --hero-2: var(--ink-2); --hero-line: var(--line); --hero-up: var(--up); --hero-down: var(--down);
+  /* Graphique « autocollant » : aplats francs cernés du même trait que les boutons. c = trait, a = aplat. */
+  --hero-c1: var(--line); --hero-c2: var(--line); --c1: var(--line); --a1: #cdab78; --a2: light-dark(#a996f5, #8a76e6);
+  --grid: var(--sunk);  --radius: 18px; --radius-s: 12px; --bw: 2.5px; --shadow: 0 4px 0 var(--line); --gap: 16px;
+}
+:root[data-style='recre'] :is(.btn:not(.btn-ghost), .settile, .fab, .styles > button) { box-shadow: 0 3px 0 var(--line); transition: transform .08s, box-shadow .08s; }
+:root[data-style='recre'] :is(.btn:not(.btn-ghost), .settile, .fab, .styles > button):active { transform: translateY(3px); box-shadow: 0 0 0 var(--line); }
+:root[data-style='recre'] :is(.movers, .rows, .hbars, .lots, .rules, .events, .scanrows, .picks) { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 4px 14px; }
+:root[data-style='recre'] .hbars { padding: 14px; }
+:root[data-style='recre'] :is(.movers, .rows, .lots, .rules, .events, .scanrows, .picks) > * + * { border-color: var(--sunk); }
+
+/* Accueil : mêmes panneaux que le reste de l'app, plus de bandeau plein écran. */
+:root[data-style='recre'] .hero { --grid: var(--sunk); }
+:root[data-style='recre'] .hero-in { align-items: stretch; padding-bottom: 4px; }
+:root[data-style='recre'] .hero-fig { gap: 14px; grid-template-rows: 1fr auto; align-content: stretch; }
+:root[data-style='recre'] .score { background: #cdab78; color: #1f1a3d; --ink-2: #4a4168; --up: #075c34; --down: #a81d0f; border: var(--bw) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; align-content: center; justify-items: start; overflow: hidden; min-height: 164px; }
+:root[data-style='recre'] .score .figure { font-size: clamp(2.1rem, 9.500vw, 3.1rem); position: relative; z-index: 1; }
+:root[data-style='recre'] .score .delta { background: #fff; border: 2px solid #1f1a3d; border-radius: 99px; padding: 3px 12px; font-size: 1rem; position: relative; z-index: 1; }
+:root[data-style='recre'] .fan { display: block; position: absolute; inset-inline-end: 12px; bottom: -46px; width: 170px; height: 130px; pointer-events: none; }
+:root[data-style='recre'] .fan > * { position: absolute; width: 74px; bottom: 0; inset-inline-start: 48px; transform-origin: 50% 130%; }
+:root[data-style='recre'] .fan > :nth-child(1) { z-index: 2; bottom: 12px; } :root[data-style='recre'] .fan > :nth-child(2) { rotate: -17deg; } :root[data-style='recre'] .fan > :nth-child(3) { rotate: 17deg; z-index: 1; }
+:root[data-style='recre'] .hero .facts { margin: 0; display: grid; grid-template-columns: 1fr 1.25fr .8fr; gap: 10px; }
+:root[data-style='recre'] .hero .facts > div { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; display: grid; align-content: space-between; } :root[data-style='recre'] .hero .facts dt { line-height: 1.2; }
+:root[data-style='recre'] .hero-chart { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 16px 12px; --chart-bg: var(--surface); }
+:root[data-style='recre'] .chart-title { display: block; }
+:root[data-style='recre'] .hero .seg { --line: light-dark(#1f1a3d, #0d0927); --accent: light-dark(#b5281a, #cdab78); --on-accent: light-dark(#fff, #1f1a3d); --surface: light-dark(#fff, #2e2566); }
+:root[data-style='recre'] .hero :focus-visible { outline-color: light-dark(#b5281a, #cdab78); }
+@media (min-width: 700px) and (max-width: 999px) { :root[data-style='recre'] .hero-fig { grid-template: none; grid-template-columns: 1.35fr 1fr; } :root[data-style='recre'] .hero .facts { grid-template-columns: 1fr 1fr; } :root[data-style='recre'] .hero .facts > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+@media (min-width: 1000px) { :root[data-style='recre'] .hero-in { grid-template-columns: minmax(330px, 5fr) 8fr; gap: 24px; padding: 28px 32px 0; } :root[data-style='recre'] .score { align-content: start; } }
+/* Tracés */
+:root[data-style='recre'] .area { opacity: 1; display: block; } :root[data-style='recre'] .area.t1 { fill: var(--a1); } :root[data-style='recre'] .area.t2 { fill: var(--a2); }
+:root[data-style='recre'] .stroke { stroke-width: 3; } :root[data-style='recre'] .base { stroke: var(--line); stroke-width: 3; }
+:root[data-style='recre'] .ring { stroke: var(--line); stroke-width: 2.5; r: 6px; } :root[data-style='recre'] .ring.t1 { fill: var(--a1); } :root[data-style='recre'] .ring.t2 { fill: var(--a2); }
+:root[data-style='recre'] .chart text { font-weight: 500; } :root[data-style='recre'] .cross { stroke: var(--line); stroke-width: 2.5; } :root[data-style='recre'] .ref { stroke: light-dark(#b5281a, #ff8b7c); stroke-width: 2.5; } :root[data-style='recre'] i.dash { border-color: light-dark(#b5281a, #ff8b7c); }
+:root[data-style='recre'] :is(.legend, .tip) i:not(.dash) { width: 15px; height: 15px; border: 2px solid var(--line); border-radius: 5px; outline: 0; }
+:root[data-style='recre'] .tip { background: light-dark(#fff, #1e1745); color: var(--ink); border: var(--bw) solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); }
+:root[data-style='recre'] .hbars i { background: var(--a1); height: 16px; border: 2px solid var(--line); border-radius: 0 8px 8px 0; }
+:root[data-style='recre'] .progress { height: 14px; border: 2px solid var(--line); border-radius: 7px; background: var(--bg); } :root[data-style='recre'] .progress i { background: var(--a1); border-radius: 0; }
+:root[data-style='recre'] .settile.done .progress i { background: var(--up); }
+:root[data-style='recre'] .cardimg { outline: 2px solid var(--line); outline-offset: -1px; }
+:root[data-style='recre'] :is(.bar, .top) { border-width: var(--bw); }
+:root[data-style='recre'] .toast { background: var(--surface); color: var(--ink); border: var(--bw) solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); }
+@media (max-width: 699px) { :root[data-style='recre'] .score { align-content: start; min-height: 208px; } }
+@media (min-width: 1000px) { :root[data-style='recre'] .fan { width: 270px; height: 200px; inset-inline-end: 30px; bottom: -40px; } :root[data-style='recre'] .fan > * { width: 122px; inset-inline-start: 74px; } }

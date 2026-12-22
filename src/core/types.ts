@@ -1,0 +1,130 @@
+/** Modèle de données de Cardex. Ce dossier `core` ne dépend ni de React ni du navigateur :
+ *  il est partagé par l'application, les tests et le veilleur automatique (tools/veilleur.ts). */
+
+export type ISODate = string // AAAA-MM-JJ, date locale
+
+/** Tout enregistrement synchronisable porte ces champs : c'est ce qui permet la fusion entre appareils. */
+export interface Rec {
+  id: string
+  updatedAt: number
+  deleted?: boolean
+}
+
+export type Variant = 'normal' | 'holo' | 'reverse' | 'firstEdition'
+export type AssetKind = 'card' | 'item'
+
+/** Une chose que l'on peut posséder : une carte précise (version, gradation) ou un item scellé. */
+export interface Asset extends Rec {
+  kind: AssetKind
+  name: string
+  // Carte
+  cardId?: string
+  localId?: string
+  setId?: string
+  setName?: string
+  serieId?: string
+  setOfficial?: number
+  type?: string
+  variant?: Variant
+  grade?: string // « PSA 10 » : une carte gradée a sa propre cote, saisie à la main
+  // Item
+  itemType?: string
+  /** Identifiant produit Cardmarket : donne une cote quotidienne au scellé. */
+  marketId?: number
+}
+
+/** Une ligne d'achat ou de vente. Le stock n'est jamais saisi : il est calculé à partir de ces lignes. */
+export interface Transaction extends Rec {
+  assetId: string
+  type: 'buy' | 'sell'
+  qty: number
+  unitPrice: number
+  fees: number
+  date: ISODate
+  condition?: string
+  lang?: string
+  note?: string
+}
+
+export type QuoteSource = 'cardmarket' | 'tcgplayer' | 'manual' | 'demo'
+
+export interface Quote extends Rec {
+  price: number
+  low?: number
+  avg1?: number
+  avg7?: number
+  avg30?: number
+  source: QuoteSource
+  /** Date de la cote chez la source. */
+  sourceDate?: string
+  fetchedAt: number
+  /** Vrai si la version exacte n'est pas cotée et que l'on a pris une version voisine. */
+  approx?: boolean
+}
+
+/** Historique de cote d'un asset : { "2026-12-22": 12.5 } */
+export interface PriceHistory extends Rec {
+  points: Record<ISODate, number>
+}
+
+/** Photo quotidienne du portefeuille, id = date. */
+export interface Snapshot extends Rec {
+  value: number
+  invested: number
+}
+
+export type AlertKind = 'above' | 'below' | 'rise' | 'drop' | 'move'
+/** Référence des variations : nombre de jours, ou prix de revient. */
+export type AlertWindow = 1 | 7 | 30 | 'cost'
+
+export interface AlertRule extends Rec {
+  /** « all » = tout le stock, sinon un asset précis. */
+  target: 'all' | string
+  kind: AlertKind
+  threshold: number
+  window: AlertWindow
+  /** Pour « all » : ignore les cartes sous ce prix. */
+  minPrice?: number
+  enabled: boolean
+  /** Assets pour lesquels la condition est déjà remplie : évite de répéter la même alerte chaque jour. */
+  fired: Record<string, ISODate>
+}
+
+export interface AlertEvent extends Rec {
+  ruleId: string
+  assetId: string
+  title: string
+  body: string
+  at: number
+  up: boolean
+  read: boolean
+}
+
+export interface Wish extends Rec {
+  // id = cardId
+  name: string
+  setName: string
+}
+
+/** Image choisie par la personne ou photo de produit : adresse web, ou petite image intégrée. id = asset. */
+export interface Photo extends Rec {
+  src: string
+}
+
+/** Liste des tables. Ajouter une table = une ligne ici + une entrée dans TABLES. */
+export interface Tables {
+  assets: Asset
+  transactions: Transaction
+  quotes: Quote
+  history: PriceHistory
+  snapshots: Snapshot
+  alertRules: AlertRule
+  alertEvents: AlertEvent
+  wishes: Wish
+  photos: Photo
+}
+export type TableName = keyof Tables
+export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos']
+
+/** Contenu complet : format des sauvegardes et du fichier de synchronisation. */
+export type Dump = { app: 'cardex'; version: 1; exportedAt: number } & { [K in TableName]: Tables[K][] }

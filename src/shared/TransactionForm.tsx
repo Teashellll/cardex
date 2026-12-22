@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react'
+import { Button, closeSheet, Field, MoneyInput, Segmented, toast } from '../ui/kit.tsx'
+import { CONDITIONS, LANGS } from './labels.ts'
+import { today } from '../core/dates.ts'
+import { money, parseAmount } from '../core/format.ts'
+import { refreshQuotes, saveTransaction } from '../data/actions.ts'
+import { all } from '../data/db.ts'
+import { replay } from '../core/portfolio.ts'
+import type { Asset, Transaction } from '../core/types.ts'
+
+type Resolve = () => Promise<Asset>
+
+/** Saisie d'un achat ou d'une vente. `resolve` crée la fiche au moment d'enregistrer, pas avant. */
+export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', price, onSaved }: { kind: 'card' | 'item'; resolve: Resolve; asset?: Asset; edit?: Transaction; type?: 'buy' | 'sell'; price?: number; onSaved?: () => void }) {
+  const last = all('transactions').filter((t) => t.type === 'buy').sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  const [mode, setMode] = useState<'unit' | 'total'>('unit')
+  const [f, set] = useState({
+    qty: String(edit?.qty ?? 1), price: edit ? String(edit.unitPrice).replace('.', ',') : '', fees: edit?.fees ? String(edit.fees).replace('.', ',') : '',
+    date: edit?.date ?? today(), condition: edit?.condition ?? last?.condition ?? 'NM', lang: edit?.lang ?? last?.lang ?? 'FR', note: edit?.note ?? '',
+  })
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const up = (p: Partial<typeof f>) => { set({ ...f, ...p }); setError('') }
+  useEffect(() => { if (type === 'sell' && !edit && price) up({ price: String(price).replace('.', ',') }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const owned = asset ? replay(all('transactions').filter((t) => t.assetId === asset.id && t.id !== edit?.id)).qty : 0
+  const qty = Number(f.qty), p = parseAmount(f.price), fees = f.fees ? parseAmount(f.fees) : 0
+  const unit = p != null && qty > 0 ? (mode === 'total' ? Math.round((p / qty) * 1e4) / 1e4 : p) : undefined
+  const total = unit != null && fees != null ? unit * qty + (type === 'buy' ? fees : -fees) : undefined
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!Number.isInteger(qty) || qty < 1) return setError('La quantité doit être un nombre entier, au moins 1.')
+    if (unit == null) return setError('Indique le prix payé, par exemple 12,50. Mets 0 pour une carte reçue ou sortie d’un booster.')
+    if (fees == null) return setError('Les frais doivent être un montant, par exemple 1,20.')
+    if (!f.date || f.date > today()) return setError('La date ne peut pas être dans le futur.')
+    if (type === 'sell' && qty > owned) return setError(`Tu n'en as que ${owned} en stock.`)
+    setBusy(true)
+    const a = asset ?? (await resolve())
+    await saveTransaction({ id: edit?.id, assetId: a.id, type, qty, unitPrice: unit, fees, date: f.date, note: f.note.trim() || undefined, ...(kind === 'card' ? { condition: f.condition, lang: f.lang } : {}) })
+    void refreshQuotes({ only: [a.id] })
+    toast(edit ? 'Mouvement modifié.' : type === 'buy' ? `${a.name} ajouté au stock.` : `Vente de ${a.name} enregistrée.`)
+    setBusy(false)
+    onSaved ? onSaved() : closeSheet()
+  }
+  return <form className="stack" onSubmit={submit} noValidate>
+    <div className="grid2">
+      <Field label="Quantité">{(id) => <input id={id} type="number" min={1} step={1} inputMode="numeric" value={f.qty} onChange={(e) => up({ qty: e.target.value })} />}</Field>
+      <Field label={mode === 'total' ? 'Prix total' : type === 'buy' ? 'Prix payé à l’unité' : 'Prix de vente à l’unité'} hint={price && type === 'buy' ? `Cote du moment : ${money(price)}` : undefined}>{(id) => <MoneyInput id={id} value={f.price} onChange={(v) => up({ price: v })} placeholder="0,00" />}</Field>
+    </div>
+    {qty > 1 && <Segmented label="Le prix saisi est" value={mode} onChange={setMode} options={[['unit', 'Prix à l’unité'], ['total', 'Prix du lot']]} />}
+    <div className="grid2">
+      <Field label="Date">{(id) => <input id={id} type="date" max={today()} value={f.date} onChange={(e) => up({ date: e.target.value })} />}</Field>
+      <Field label="Frais (port, commission)">{(id) => <MoneyInput id={id} value={f.fees} onChange={(v) => up({ fees: v })} placeholder="0,00" />}</Field>
+    </div>
+    {kind === 'card' && <div className="grid2">
+      <Field label="État">{(id) => <select id={id} value={f.condition} onChange={(e) => up({ condition: e.target.value })}>{CONDITIONS.map(([v, l]) => <option key={v} value={v}>{v}, {l}</option>)}</select>}</Field>
+      <Field label="Langue">{(id) => <select id={id} value={f.lang} onChange={(e) => up({ lang: e.target.value })}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
+    </div>}
+    <Field label="Note (vendeur, rangement…)">{(id) => <input id={id} value={f.note} maxLength={200} onChange={(e) => up({ note: e.target.value })} />}</Field>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="row between"><span className="muted">{total != null ? `Total ${money(total)}` : ''}</span><Button kind="primary" type="submit" busy={busy}>{edit ? 'Enregistrer' : type === 'buy' ? 'Ajouter au stock' : 'Enregistrer la vente'}</Button></div>
+  </form>
+}

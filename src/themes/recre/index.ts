@@ -1,0 +1,1 @@
+export default { id: 'recre', order: 1, name: 'Récré', description: 'Contours épais, ombres franches et couleurs de cour d’école.', swatches: ['#cdab78', '#e8412f', '#2b2260'] as [string, string, string], bar: { light: '#f6eee0', dark: '#1e1745' } }
