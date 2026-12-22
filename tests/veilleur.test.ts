@@ -21,7 +21,8 @@ beforeEach(() => {
       file = new TextDecoder().decode(Uint8Array.from(atob(b.content), (c) => c.charCodeAt(0))); sha++
       return json({})
     }
-    if (url.endsWith('/contents/')) return file ? json([{ name: 'cardex.json', sha: `s${sha}` }]) : json({}, 404)
+    if (url.endsWith('/')) throw new TypeError('Failed to fetch') // comme le vrai GitHub depuis un navigateur
+    if (url.endsWith('/contents')) return file ? json([{ name: 'cardex.json', sha: `s${sha}` }]) : json({}, 404)
     return json({ ok: 1 })
   })
 })
@@ -35,6 +36,10 @@ it('écrit et relit un fichier accentué', async () => {
   const s = githubStore('moi/d', 'cle')
   await s.push(stock())
   expect((await s.pull()).data?.assets[0].name).toBe('Évoli')
+})
+it('accepte un dépôt vide et explique une clé mal copiée', async () => {
+  expect(await githubStore('moi/d', 'cle').pull()).toEqual({})
+  await expect(githubStore('moi/d', 'cl•e').pull()).rejects.toThrow('caractère')
 })
 it('relève les cotes, prévient une seule fois et survit à un conflit', async () => {
   await githubStore('moi/d', 'cle').push(stock())
