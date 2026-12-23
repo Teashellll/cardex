@@ -31,6 +31,8 @@ export interface Asset extends Rec {
   itemType?: string
   /** Identifiant produit Cardmarket : donne une cote quotidienne au scellé. */
   marketId?: number
+  /** Page Cardmarket exacte, collée par la personne. Prioritaire sur le lien automatique. */
+  marketLink?: string
 }
 
 /** Une ligne d'achat ou de vente. Le stock n'est jamais saisi : il est calculé à partir de ces lignes. */

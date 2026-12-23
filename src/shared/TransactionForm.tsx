@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, closeSheet, Field, MoneyInput, Segmented, toast } from '../ui/kit.tsx'
-import { CONDITIONS, LANGS } from './labels.ts'
+import { cleanMarketLink, CONDITIONS, LANGS } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { money, parseAmount } from '../core/format.ts'
-import { refreshQuotes, saveTransaction } from '../data/actions.ts'
+import { refreshQuotes, saveTransaction, setMarketLink } from '../data/actions.ts'
 import { all } from '../data/db.ts'
 import { replay } from '../core/portfolio.ts'
 import type { Asset, Transaction } from '../core/types.ts'
@@ -18,7 +18,7 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
     qty: String(edit?.qty ?? 1), price: edit ? String(edit.unitPrice).replace('.', ',') : '', fees: edit?.fees ? String(edit.fees).replace('.', ',') : '',
     date: edit?.date ?? today(), condition: edit?.condition ?? last?.condition ?? 'NM', lang: edit?.lang ?? last?.lang ?? 'FR', note: edit?.note ?? '',
   })
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [link, setLink] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const up = (p: Partial<typeof f>) => { set({ ...f, ...p }); setError('') }
   useEffect(() => { if (type === 'sell' && !edit && price) up({ price: String(price).replace('.', ',') }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -34,8 +34,11 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
     if (fees == null) return setError('Les frais doivent être un montant, par exemple 1,20.')
     if (!f.date || f.date > today()) return setError('La date ne peut pas être dans le futur.')
     if (type === 'sell' && qty > owned) return setError(`Tu n'en as que ${owned} en stock.`)
+    const market = link.trim() ? cleanMarketLink(link) : undefined
+    if (link.trim() && !market) return setError('Ce lien n’est pas celui d’une fiche Cardmarket. Ouvre la page de la carte elle-même, puis copie son adresse.')
     setBusy(true)
     const a = asset ?? (await resolve())
+    if (market) await setMarketLink(a.id, market)
     await saveTransaction({ id: edit?.id, assetId: a.id, type, qty, unitPrice: unit, fees, date: f.date, note: f.note.trim() || undefined, lang: f.lang, ...(kind === 'card' ? { condition: f.condition } : {}) })
     void refreshQuotes({ only: [a.id] })
     toast(edit ? 'Mouvement modifié.' : type === 'buy' ? `${a.name} ajouté au stock.` : `Vente de ${a.name} enregistrée.`)
@@ -56,6 +59,7 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
       {kind === 'card' && <Field label="État">{(id) => <select id={id} value={f.condition} onChange={(e) => up({ condition: e.target.value })}>{CONDITIONS.map(([v, l]) => <option key={v} value={v}>{v}, {l}</option>)}</select>}</Field>}
       <Field label="Langue">{(id) => <select id={id} value={f.lang} onChange={(e) => up({ lang: e.target.value })}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
     </div>
+    {type === 'buy' && !edit && !asset?.marketLink && <Field label="Lien Cardmarket (facultatif)" hint="Colle l’adresse de la page exacte pour la rouvrir en un clic.">{(id) => <input id={id} inputMode="url" autoCapitalize="none" autoComplete="off" placeholder="https://www.cardmarket.com/…" value={link} onChange={(e) => { setLink(e.target.value); setError('') }} />}</Field>}
     <Field label="Note (vendeur, rangement…)">{(id) => <input id={id} value={f.note} maxLength={200} onChange={(e) => up({ note: e.target.value })} />}</Field>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="row between"><span className="muted">{total != null ? `Total ${money(total)}` : ''}</span><Button kind="primary" type="submit" busy={busy}>{edit ? 'Enregistrer' : type === 'buy' ? 'Ajouter au stock' : 'Enregistrer la vente'}</Button></div>

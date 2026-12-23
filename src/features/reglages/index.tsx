@@ -43,7 +43,7 @@ function Prices() {
   const basis = getBasis()
   return <div className="stack"><Field label="Prix utilisé comme cote" hint="Réglage commun à tous tes appareils. Changer de cote fait repartir à zéro les comparaisons des alertes en pourcentage.">{(id) => <select id={id} value={basis} onChange={(e) => { void setBasis(e.target.value as PriceBasis).then(() => refreshQuotes()) }}>
     <option value="lang">Prix le plus bas dans la langue de la carte</option><option value="trend">Tendance, toutes langues</option><option value="avg7">Moyenne sur 7 jours, toutes langues</option><option value="avg30">Moyenne sur 30 jours, toutes langues</option></select>}</Field>
-    {basis === 'lang' && <LangKey />}</div>
+    {basis === 'lang' && !DEMO && <details><summary>Option avancée : prix par langue automatique</summary><LangKey /></details>}</div>
 }
 function Sync() {
   const s = useSettings(), st = useSyncExternalStore(subscribeSync, syncState)

@@ -105,7 +105,8 @@ summary { cursor: pointer; min-height: 32px; font-weight: 600; } details > .fiel
 .picks button { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; } .picks button:hover { color: var(--accent); }
 .rowlink { text-decoration: underline; text-underline-offset: 3px; min-height: 32px; font-weight: 600; } .ext { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
 
-.pricerow { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px 14px; align-items: center; } .pricerow > .cardimg { grid-row: span 2; } .pricerow form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .pricerow a.btn { text-decoration: none; color: var(--ink); } .pricerow .see { grid-column: 1 / -1; }
+.pricerow { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px 14px; align-items: center; } .pricerow > .cardimg { grid-row: span 2; } .pricerow form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .pricerow a.btn { text-decoration: none; color: var(--ink); } .pricerow > .cardimg { align-self: start; }
+.mlink { display: grid; gap: 8px; } .mlink .btn { text-decoration: none; } .mlink a.btn-primary { color: var(--on-accent); } .mlink a.btn:not(.btn-primary) { color: var(--ink); } .mlink form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .round > li { padding: 14px 0; } .round > li + li { border-top: 1px solid var(--line); }
 
 /* Collection */

@@ -3,15 +3,15 @@ import { get, useRecord, useTable } from '../data/db.ts'
 import { clearManualPrice, deleteTransaction, saveTransaction } from '../data/actions.ts'
 import { assetPanels } from '../app/registry.ts'
 import { Button, Delta, openSheet, Section, toast, closeSheet } from '../ui/kit.tsx'
-import { ExternalLink, ImageIcon, Pencil, Plus, Trash2 } from '../ui/icons.ts'
+import { ImageIcon, Pencil, Plus, Trash2 } from '../ui/icons.ts'
 import { CardImage } from '../ui/CardImage.tsx'
 import { LineChart } from '../ui/LineChart.tsx'
 import { PriceRow } from './PriceRound.tsx'
 import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
 import { usePositions } from './hooks.ts'
-import { assetCondition, assetLang } from '../core/langprice.ts'
-import { assetSubtitle, langName, marketUrl, SOURCES } from './labels.ts'
+import { MarketLink } from './MarketLink.tsx'
+import { assetSubtitle, langName, SOURCES } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { byDate } from '../core/portfolio.ts'
 import { longDate, money, plural, signedMoney } from '../core/format.ts'
@@ -49,6 +49,7 @@ function AssetSheet({ id }: { id: string }) {
         <Button icon={Pencil} onClick={() => openSheet('Saisir la cote', <ManualPrice asset={asset} />)}>Saisir la cote</Button>
         {quote?.source === 'manual' && auto && <Button onClick={() => void clearManualPrice(id).then((r) => toast(r.updated ? 'Cote automatique rétablie.' : 'Cote automatique indisponible pour le moment.'))}>Cote automatique</Button>}
       </div>
+      <Section title="Cardmarket"><MarketLink asset={asset} /></Section>
       {points.length > 0 && <Section title="Évolution de la cote">
         {points.length < 3 && <p className="muted">La courbe se remplit d’un point par jour.</p>}
         <LineChart label={`Cote de ${asset.name}`} height={190} series={[{ name: 'Cote', color: 'var(--c1)', points, area: true }]} refLine={pos?.qty ? { name: 'Ton prix moyen', value: pos.avgCost } : undefined} />
@@ -58,7 +59,6 @@ function AssetSheet({ id }: { id: string }) {
         <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} à {money(t.unitPrice)}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
           <Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></li>)}</ul>
       </Section>
-      <a className="ext" href={marketUrl(asset, { productId: quote?.productId, lang: assetLang(id, txs), condition: assetCondition(id, txs) })} target="_blank" rel="noreferrer">Voir sur Cardmarket <ExternalLink size={15} aria-hidden /></a>
     </div>
   </div>
 }

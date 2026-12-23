@@ -36,6 +36,11 @@ export async function setManualPrice(assetId: string, price: number) {
   const at = Date.now()
   await applyDaily([{ id: assetId, updatedAt: at, fetchedAt: at, price, source: 'manual', productId: get('quotes', assetId)?.productId }])
 }
+/** Page Cardmarket exacte d'une fiche ; undefined la retire. */
+export async function setMarketLink(assetId: string, marketLink?: string) {
+  const a = get('assets', assetId)
+  if (a) await put('assets', { ...a, marketLink })
+}
 /** Abandonne la cote saisie à la main et revient à la cote automatique. */
 export async function clearManualPrice(assetId: string) {
   await remove('quotes', assetId)

@@ -30,7 +30,7 @@ Cette clé ouvre uniquement ce dépôt. Ne la donne à personne et ne la colle n
 
 ## Prix des cartes françaises
 
-**Sans clé ni compte :** *Stock > Relever les prix* ouvre chaque page Cardmarket filtrée sur la langue, les vendeurs en France et l'état de la carte ; il suffit de recopier la première offre. Cardmarket bloque la lecture automatique de ses pages.
+**Sans clé ni compte :** colle une fois le lien Cardmarket de chaque carte (sur sa fiche, à l'achat ou dans *Stock > Relever les prix*). Un clic ouvre ensuite sa page, filtrée sur la langue, les vendeurs en France et l'état ; il suffit de recopier la première offre. Cardmarket bloque la lecture automatique de ses pages.
 
 **Automatique, avec une clé :**
 

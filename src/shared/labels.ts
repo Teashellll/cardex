@@ -19,13 +19,28 @@ export const langName = (code: string) => (LANGS.find(([c]) => c === code)?.[1] 
 const CM_LANG: Record<string, number> = { EN: 1, FR: 2, DE: 3, ES: 4, IT: 5, JP: 7, KR: 10 }
 const CM_CONDITION = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'] // 1 à 7 sur Cardmarket
 const CM_FRANCE = 12
-/** Page Cardmarket du produit, filtrée comme un acheteur le ferait : langue, vendeur en France, état de la carte ou mieux. */
-export function marketUrl(a: { name: string; kind?: string; marketId?: number }, o: { productId?: number; lang?: string; condition?: string } = {}) {
+/** Nettoie un lien collé, même entouré de texte (partage depuis un téléphone). undefined si ce n'est pas une fiche produit Cardmarket. */
+export function cleanMarketLink(text: string): string | undefined {
+  const raw = text.match(/(?:https?:\/\/)?(?:www\.)?cardmarket\.com\/[^\s"'<>]+/i)?.[0]
+  if (!raw) return undefined
+  try {
+    const u = new URL(raw.replace(/^(?:https?:\/\/)?(?:www\.)?/i, 'https://www.'))
+    // Une fiche : /fr/Pokemon/Products/Singles/Extension/Carte. Une recherche ou une extension entière ne convient pas.
+    if (!/^\/[a-z]{2}\/Pokemon\/Products\/(?!Search\b)[^/]+\/[^/]+/i.test(u.pathname) || (/\/Singles\//i.test(u.pathname) && !/\/Singles\/[^/]+\/[^/]+/i.test(u.pathname))) return undefined
+    u.hash = ''
+    return u.href
+  } catch { return undefined }
+}
+
+/** Page Cardmarket filtrée comme un acheteur le ferait : langue, vendeur en France, état de la carte ou mieux.
+ *  Les filtres déjà présents dans un lien collé sont respectés. */
+export function marketUrl(a: { name: string; kind?: string; marketId?: number; marketLink?: string }, o: { productId?: number; lang?: string; condition?: string } = {}) {
   const id = o.productId ?? a.marketId
-  if (!id) return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
-  const q = new URLSearchParams({ idProduct: String(id), sellerCountry: String(CM_FRANCE) })
-  if (o.lang && CM_LANG[o.lang]) q.set('language', String(CM_LANG[o.lang]))
-  const c = CM_CONDITION.indexOf(o.condition ?? '')
-  if (a.kind === 'card' && c >= 0) q.set('minCondition', String(c + 1))
-  return `https://www.cardmarket.com/fr/Pokemon/Products?${q}`
+  if (!a.marketLink && !id) return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+  const u = new URL(a.marketLink ?? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${id}`)
+  const add = (k: string, v?: number) => { if (v && !u.searchParams.has(k)) u.searchParams.set(k, String(v)) }
+  add('sellerCountry', CM_FRANCE)
+  add('language', CM_LANG[o.lang ?? ''])
+  if (a.kind === 'card') add('minCondition', CM_CONDITION.indexOf(o.condition ?? '') + 1)
+  return u.href
 }

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { marketUrl } from '../src/shared/labels'
+import { cleanMarketLink, marketUrl } from '../src/shared/labels'
 import { assetCondition, assetLang, fetchLangPrices, parseLangRows } from '../src/core/langprice'
 import { fetchQuotes, type QuoteOptions } from '../src/core/tcgdex'
 import { runDaily } from '../src/core/daily'
@@ -61,4 +61,15 @@ it('ouvre les offres françaises dans l’état de la carte', () => {
   const u = new URL(marketUrl({ name: 'X', kind: 'card' }, { productId: 918982, lang: 'FR', condition: 'EX' }))
   expect(Object.fromEntries(u.searchParams)).toEqual({ idProduct: '918982', sellerCountry: '12', language: '2', minCondition: '3' })
   expect(marketUrl({ name: 'Display', kind: 'item', marketId: 5 }, { lang: 'FR', condition: 'NM' })).not.toContain('minCondition')
+})
+
+it('garde le lien exact collé et complète seulement les filtres absents', () => {
+  const link = 'https://www.cardmarket.com/fr/Pokemon/Products/Singles/Delta-Reign/Mega-Rayquaza-ex-V2-DLR138'
+  const u = new URL(marketUrl({ name: 'X', kind: 'card', marketLink: link + '?language=1' }, { productId: 5, lang: 'FR', condition: 'NM' }))
+  expect(u.origin + u.pathname).toBe(link)
+  expect(Object.fromEntries(u.searchParams)).toEqual({ language: '1', sellerCountry: '12', minCondition: '2' })
+  expect(cleanMarketLink(`Regarde : ${link}?language=2 merci`)).toBe(link + '?language=2')
+  expect(cleanMarketLink(link.replace('https://www.', ''))).toBe(link)
+  expect(cleanMarketLink('https://www.cardmarket.com/fr/Pokemon/Products/Sealed-Products/Delta-Reign-Booster')).toBeDefined()
+  for (const bad of ['https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=x', 'https://www.cardmarket.com/fr/Pokemon/Products/Singles/Delta-Reign', 'https://evil.com/?u=x', 'https://evil-cardmarket.com.evil.fr/fr/Pokemon', 'bonjour']) expect(cleanMarketLink(bad)).toBeUndefined()
 })
