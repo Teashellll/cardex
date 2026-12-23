@@ -35,7 +35,7 @@ function LangKey() {
   return <form className="stack" onSubmit={(e) => { e.preventDefault(); setSettings({ langKey: key.trim() }); void testLangKey().then((x) => { if (x === 'ok') { toast('Prix par langue activés.'); void refreshQuotes() } }) }}>
     <Field label="Clé du service de prix par langue" hint={<>Gratuite, à créer sur <a href="https://rapidapi.com/tcggopro/api/pokemon-tcg-api/pricing" target="_blank" rel="noreferrer">RapidAPI</a>. Gardée uniquement sur cet appareil.</>}>{(id) => <input id={id} type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />}</Field>
     <div className="row wrap"><Button kind="primary" type="submit" disabled={!ok}>{s.langKey ? 'Vérifier la clé' : 'Activer les prix par langue'}</Button>{s.langKey && <Button onClick={() => { setSettings({ langKey: '' }); setKey('') }}>Retirer la clé</Button>}</div>
-    {s.langKey ? <p className={st.status === 'key' ? 'error' : 'muted'} role="status">{LANG_STATUS[st.status]} {st.day === today() ? st.used : 0} demandes sur {DAILY_LIMIT} aujourd’hui.</p> : <p className="muted">Sans clé, la cote reste la tendance Cardmarket, toutes langues confondues.</p>}
+    {s.langKey ? <p className={st.status === 'key' ? 'error' : 'muted'} role="status">{LANG_STATUS[st.status]} {st.day === today() ? st.used : 0} demandes sur {DAILY_LIMIT} aujourd’hui.</p> : <p className="muted">Facultatif. Sans clé, la cote automatique est la tendance toutes langues, et « Relever les prix » dans le stock sert à noter les prix français toi-même.</p>}
   </form>
 }
 function Prices() {

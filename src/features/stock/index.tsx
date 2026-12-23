@@ -3,12 +3,13 @@ import type { FeatureModule } from '../../app/module.ts'
 import { usePositions } from '../../shared/hooks.ts'
 import { openAsset } from '../../shared/AssetSheet.tsx'
 import { openAdd } from '../../shared/AddSheet.tsx'
+import { openPriceRound } from '../../shared/PriceRound.tsx'
 import { assetSubtitle } from '../../shared/labels.ts'
 import { setSettings, useSettings } from '../../data/settings.ts'
 import { RefreshButton } from '../accueil/index.tsx'
 import { CardImage } from '../../ui/CardImage.tsx'
 import { Button, Delta, Empty, Segmented } from '../../ui/kit.tsx'
-import { Boxes, LayoutGrid, List, Plus, Search } from '../../ui/icons.ts'
+import { Boxes, LayoutGrid, List, Pencil, Plus, Search } from '../../ui/icons.ts'
 import { money, normalize, plural } from '../../core/format.ts'
 import type { Position } from '../../core/portfolio.ts'
 
@@ -33,7 +34,7 @@ function Page() {
   if (!all.length) return <div className="page"><Empty icon={Boxes} title="Aucune carte en stock"><p>Ajoute tes achats un par un, ou scanne plusieurs cartes à la suite.</p><Button kind="primary" icon={Plus} onClick={() => openAdd()}>Ajouter un achat</Button></Empty></div>
   const value = rows.reduce((s, p) => s + p.value, 0), gain = rows.reduce((s, p) => s + p.gain, 0)
   return <div className="page">
-    <header className="pagehead"><h1>Stock</h1><RefreshButton /></header>
+    <header className="pagehead"><h1>Stock</h1><div className="row wrap"><Button icon={Pencil} onClick={openPriceRound}>Relever les prix</Button><RefreshButton /></div></header>
     <div className="tools">
       <div className="searchbox"><Search size={18} aria-hidden /><input type="search" aria-label="Filtrer le stock" placeholder="Nom, extension, numéro" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} /></div>
       <Segmented label="Type" value={kind} onChange={(k) => { setKind(k); setLimit(PAGE) }} options={[['all', 'Tout'], ['card', 'Cartes'], ['item', 'Items'], ['sold', 'Vendus']]} />

@@ -34,7 +34,7 @@ export const deleteTransaction = (id: string) => remove('transactions', id)
 
 export async function setManualPrice(assetId: string, price: number) {
   const at = Date.now()
-  await applyDaily([{ id: assetId, updatedAt: at, fetchedAt: at, price, source: 'manual' }])
+  await applyDaily([{ id: assetId, updatedAt: at, fetchedAt: at, price, source: 'manual', productId: get('quotes', assetId)?.productId }])
 }
 /** Abandonne la cote saisie à la main et revient à la cote automatique. */
 export async function clearManualPrice(assetId: string) {

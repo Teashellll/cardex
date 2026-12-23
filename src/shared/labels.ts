@@ -17,5 +17,5 @@ export const assetSubtitle = (a: Asset) => a.kind === 'item' ? a.itemType ?? 'It
 export const langName = (code: string) => (LANGS.find(([c]) => c === code)?.[1] ?? code).toLowerCase()
 /** Numéros de langue des filtres Cardmarket. */
 const CM_LANG: Record<string, number> = { EN: 1, FR: 2, DE: 3, ES: 4, IT: 5, JP: 7, KR: 10 }
-/** Recherche Cardmarket : fonctionne pour les cartes comme pour les items. */
-export const marketUrl = (a: { name: string; marketId?: number }, productId = a.marketId, lang?: string) => productId ? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${productId}${lang && CM_LANG[lang] ? `&language=${CM_LANG[lang]}` : ''}` : `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+/** Page Cardmarket du produit, filtrée sur la langue et l'état Near Mint ; sinon recherche : fonctionne pour les cartes comme pour les items. */
+export const marketUrl = (a: { name: string; kind?: string; marketId?: number }, productId = a.marketId, lang?: string) => productId ? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${productId}${lang && CM_LANG[lang] ? `&language=${CM_LANG[lang]}` : ''}${a.kind === 'card' ? '&minCondition=2' : ''}` : `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`

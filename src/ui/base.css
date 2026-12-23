@@ -105,6 +105,9 @@ summary { cursor: pointer; min-height: 32px; font-weight: 600; } details > .fiel
 .picks button { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; } .picks button:hover { color: var(--accent); }
 .rowlink { text-decoration: underline; text-underline-offset: 3px; min-height: 32px; font-weight: 600; } .ext { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
 
+.pricerow { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px 14px; align-items: center; } .pricerow > .cardimg { grid-row: span 2; } .pricerow form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .pricerow a.btn { text-decoration: none; color: var(--ink); } .pricerow .see { grid-column: 1 / -1; }
+.round > li { padding: 14px 0; } .round > li + li { border-top: 1px solid var(--line); }
+
 /* Collection */
 .settiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
 .settile { display: grid; grid-template-rows: 1fr auto auto auto; gap: 6px; padding: 12px; border: var(--bw) solid var(--line); border-radius: var(--radius-s); background: var(--surface); } .settile b { line-height: 1.2; } .settile .num { font-size: .88rem; white-space: normal; } .settile:hover { background: var(--sunk); } .settile.done { --accent: var(--up); border-color: var(--up); outline: 1px solid var(--up); }

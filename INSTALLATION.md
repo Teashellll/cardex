@@ -30,6 +30,10 @@ Cette clé ouvre uniquement ce dépôt. Ne la donne à personne et ne la colle n
 
 ## Prix des cartes françaises
 
+**Sans clé ni compte :** *Stock > Relever les prix* ouvre chaque page Cardmarket filtrée sur la langue et l'état Near Mint ; il suffit de recopier la première offre. Cardmarket interdit la lecture automatique de ses pages.
+
+**Automatique, avec une clé :**
+
 Le prix bas publié par Cardmarket mélange toutes les langues. Cardex utilise donc un second service, TCGGO, qui donne l'offre la plus basse par langue.
 
 1. Crée un compte sur https://rapidapi.com puis ouvre https://rapidapi.com/tcggopro/api/pokemon-tcg-api/pricing et choisis l'offre **Basic** à 0 $.
