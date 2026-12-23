@@ -13,5 +13,9 @@ const RARITY: Record<string, string> = {
 export const rarity = (r?: string) => (!r || r === 'None' ? '' : RARITY[r] ?? r)
 export const cardNumber = (a: { localId?: string; setOfficial?: number }) => (a.localId ? `${a.localId}${a.setOfficial && /^\d+$/.test(a.localId) ? `/${a.setOfficial}` : ''}` : '')
 export const assetSubtitle = (a: Asset) => a.kind === 'item' ? a.itemType ?? 'Item' : [`${a.setName}, ${cardNumber(a)}`, a.variant && a.variant !== 'normal' ? VARIANTS[a.variant] : '', a.grade].filter(Boolean).join(', ')
+/** « français », « anglais »… d'après le code d'une langue. */
+export const langName = (code: string) => (LANGS.find(([c]) => c === code)?.[1] ?? code).toLowerCase()
+/** Numéros de langue des filtres Cardmarket. */
+const CM_LANG: Record<string, number> = { EN: 1, FR: 2, DE: 3, ES: 4, IT: 5, JP: 7, KR: 10 }
 /** Recherche Cardmarket : fonctionne pour les cartes comme pour les items. */
-export const marketUrl = (a: { name: string; marketId?: number }) => a.marketId ? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${a.marketId}` : `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+export const marketUrl = (a: { name: string; marketId?: number }, productId = a.marketId, lang?: string) => productId ? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${productId}${lang && CM_LANG[lang] ? `&language=${CM_LANG[lang]}` : ''}` : `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`

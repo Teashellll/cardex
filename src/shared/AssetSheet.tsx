@@ -9,7 +9,8 @@ import { LineChart } from '../ui/LineChart.tsx'
 import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
 import { usePositions } from './hooks.ts'
-import { assetSubtitle, marketUrl, SOURCES } from './labels.ts'
+import { assetLang } from '../core/langprice.ts'
+import { assetSubtitle, langName, marketUrl, SOURCES } from './labels.ts'
 import { byDate } from '../core/portfolio.ts'
 import { longDate, money, parseAmount, plural, signedMoney } from '../core/format.ts'
 import type { Asset, Transaction } from '../core/types.ts'
@@ -40,8 +41,8 @@ function AssetSheet({ id }: { id: string }) {
       <p className="muted">{assetSubtitle(asset)}</p>
       <div><p className="bigprice">{quote ? money(quote.price) : 'Pas de cote'}</p>
         {pos && pos.qty > 0 && quote && <Delta amount={pos.gain} ratio={pos.invested ? pos.gainPct : undefined} />}
-        <p className="muted">{quote ? `Cote ${SOURCES[quote.source]}${quote.sourceDate ? ` du ${longDate(quote.sourceDate)}` : ''}${quote.approx ? ', d’une version voisine' : ''}.` : auto ? 'Elle arrivera à la prochaine actualisation, ou saisis-la à la main.' : 'Saisis-la pour suivre la valeur.'}</p></div>
-      {quote?.avg7 != null && <dl className="facts"><div><dt>Prix bas</dt><dd>{money(quote.low)}</dd></div><div><dt>Moyenne 7 j</dt><dd>{money(quote.avg7)}</dd></div><div><dt>Moyenne 30 j</dt><dd>{money(quote.avg30)}</dd></div></dl>}
+        <p className="muted">{quote ? quote.kind?.startsWith('lang:') ? `Offre la plus basse en ${langName(quote.kind.slice(5))}${asset.kind === 'card' ? ', état Near Mint au moins' : ''}, relevée le ${longDate(quote.langDate!)}.` : `Cote ${SOURCES[quote.source]}${quote.sourceDate ? ` du ${longDate(quote.sourceDate)}` : ''}${quote.approx ? ', d’une version voisine' : ''}${quote.langMissing ? `. Tendance toutes langues : pas de prix ${langName(quote.langMissing)} pour cette fiche` : ''}.` : auto ? 'Elle arrivera à la prochaine actualisation, ou saisis-la à la main.' : 'Saisis-la pour suivre la valeur.'}</p></div>
+      {quote?.avg7 != null && <dl className="facts"><div><dt>Toutes langues, 7 j</dt><dd>{money(quote.avg7)}</dd></div><div><dt>Toutes langues, 30 j</dt><dd>{money(quote.avg30)}</dd></div></dl>}
       {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty ? money(pos.avgCost) : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur</dt><dd>{money(pos.value)}</dd></div></dl>}
       {pos && pos.realized !== 0 && <p className="muted">Déjà gagné sur tes ventes : {signedMoney(pos.realized)}</p>}
       <div className="row wrap">
@@ -59,7 +60,7 @@ function AssetSheet({ id }: { id: string }) {
         <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} à {money(t.unitPrice)}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
           <Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></li>)}</ul>
       </Section>
-      <a className="ext" href={marketUrl(asset)} target="_blank" rel="noreferrer">Voir sur Cardmarket <ExternalLink size={15} aria-hidden /></a>
+      <a className="ext" href={marketUrl(asset, quote?.productId, assetLang(id, txs))} target="_blank" rel="noreferrer">Voir sur Cardmarket <ExternalLink size={15} aria-hidden /></a>
     </div>
   </div>
 }

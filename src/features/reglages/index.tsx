@@ -4,7 +4,8 @@ import { settingsSections } from '../../app/registry.ts'
 import { applyTheme, themes } from '../../app/theme.ts'
 import { setSettings, useSettings } from '../../data/settings.ts'
 import { absorb, dump, useTable } from '../../data/db.ts'
-import { refreshQuotes } from '../../data/actions.ts'
+import { getBasis, refreshQuotes, setBasis } from '../../data/actions.ts'
+import { DAILY_LIMIT, testLangKey, useLangState } from '../../data/langPrices.ts'
 import { DEMO } from '../../data/env.ts'
 import { subscribeSync, syncNow, syncState } from '../../data/sync/index.ts'
 import { saveFile } from '../../shared/files.ts'
@@ -23,10 +24,26 @@ function Appearance() {
     <Segmented label="Mode" value={s.mode} onChange={(mode) => { setSettings({ mode }); applyTheme() }} options={[['auto', 'Comme l’appareil'], ['light', 'Clair'], ['dark', 'Sombre']]} />
   </div>
 }
+const LANG_STATUS = {
+  none: '', ok: 'Le service répond : les prix par langue sont actifs.', quota: 'Limite du jour atteinte. Les fiches restantes seront relevées demain.',
+  key: 'Clé refusée. Vérifie que tu es bien abonné à l’offre gratuite, puis recopie la clé.', error: 'Le service ne répond pas. Les derniers prix connus sont conservés.',
+}
+function LangKey() {
+  const s = useSettings(), st = useLangState(), [key, setKey] = useState(s.langKey)
+  if (DEMO) return null
+  const ok = /^[\x21-\x7e]{20,}$/.test(key.trim())
+  return <form className="stack" onSubmit={(e) => { e.preventDefault(); setSettings({ langKey: key.trim() }); void testLangKey().then((x) => { if (x === 'ok') { toast('Prix par langue activés.'); void refreshQuotes() } }) }}>
+    <Field label="Clé du service de prix par langue" hint={<>Gratuite, à créer sur <a href="https://rapidapi.com/tcggopro/api/pokemon-tcg-api/pricing" target="_blank" rel="noreferrer">RapidAPI</a>. Gardée uniquement sur cet appareil.</>}>{(id) => <input id={id} type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />}</Field>
+    <div className="row wrap"><Button kind="primary" type="submit" disabled={!ok}>{s.langKey ? 'Vérifier la clé' : 'Activer les prix par langue'}</Button>{s.langKey && <Button onClick={() => { setSettings({ langKey: '' }); setKey('') }}>Retirer la clé</Button>}</div>
+    {s.langKey ? <p className={st.status === 'key' ? 'error' : 'muted'} role="status">{LANG_STATUS[st.status]} {st.day === today() ? st.used : 0} demandes sur {DAILY_LIMIT} aujourd’hui.</p> : <p className="muted">Sans clé, la cote reste la tendance Cardmarket, toutes langues confondues.</p>}
+  </form>
+}
 function Prices() {
-  const { basis } = useSettings()
-  return <Field label="Prix Cardmarket utilisé comme cote" hint="Cardmarket met ses prix à jour une fois par jour. La cote réunit toutes les langues et vaut pour une carte en bon état.">{(id) => <select id={id} value={basis} onChange={(e) => { setSettings({ basis: e.target.value as PriceBasis }); void refreshQuotes() }}>
-    <option value="trend">Tendance (conseillé)</option><option value="avg7">Moyenne des ventes sur 7 jours</option><option value="avg30">Moyenne des ventes sur 30 jours</option><option value="low">Prix le plus bas</option></select>}</Field>
+  useTable('prefs')
+  const basis = getBasis()
+  return <div className="stack"><Field label="Prix utilisé comme cote" hint="Réglage commun à tous tes appareils. Changer de cote fait repartir à zéro les comparaisons des alertes en pourcentage.">{(id) => <select id={id} value={basis} onChange={(e) => { void setBasis(e.target.value as PriceBasis).then(() => refreshQuotes()) }}>
+    <option value="lang">Prix le plus bas dans la langue de la carte</option><option value="trend">Tendance, toutes langues</option><option value="avg7">Moyenne sur 7 jours, toutes langues</option><option value="avg30">Moyenne sur 30 jours, toutes langues</option></select>}</Field>
+    {basis === 'lang' && <LangKey />}</div>
 }
 function Sync() {
   const s = useSettings(), st = useSyncExternalStore(subscribeSync, syncState)
@@ -58,7 +75,7 @@ function Backup() {
 }
 function Page() {
   return <div className="page narrow"><header className="pagehead"><h1>Réglages</h1></header>{settingsSections().map((s) => <Section key={s.id} title={s.title}><s.Component /></Section>)}
-    <p className="muted">Données et illustrations des cartes : TCGdex. Cotes : Cardmarket et TCGplayer via TCGdex. Cardex est un outil personnel, sans lien avec The Pokémon Company.</p></div>
+    <p className="muted">Données et illustrations des cartes : TCGdex. Cotes : Cardmarket et TCGplayer via TCGdex, prix par langue via TCGGO. Cardex est un outil personnel, sans lien avec The Pokémon Company.</p></div>
 }
 export default {
   id: 'reglages', label: 'Réglages', icon: Settings, order: 90, nav: 'more', Page,

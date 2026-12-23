@@ -1,8 +1,11 @@
 import { all, get, onWrite, put, remove, uid } from './db.ts'
 import { DEMO } from './env.ts'
-import { settings, setSettings } from './settings.ts'
+import { setSettings } from './settings.ts'
 import { getCard, getSealed, type CardRef } from './catalog/index.ts'
 import { assetsToQuote, runDaily } from '../core/daily.ts'
+import { isBasis, type PriceBasis } from '../core/quotes.ts'
+import { assetLang } from '../core/langprice.ts'
+import { langEnabled, langPrices } from './langPrices.ts'
 import { fetchQuotes, fetchUsdToEur } from '../core/tcgdex.ts'
 import { today } from '../core/dates.ts'
 import type { AlertEvent, Asset, Quote, Transaction, Variant } from '../core/types.ts'
@@ -39,6 +42,10 @@ export async function clearManualPrice(assetId: string) {
   return refreshQuotes({ only: [assetId] })
 }
 
+/** Type de cote, commun à tous les appareils : sinon ils se corrigeraient l'un l'autre. */
+export const getBasis = (): PriceBasis => { const v = get('prefs', 'basis')?.value; return isBasis(v) ? v : DEMO ? 'trend' : 'lang' }
+export const setBasis = (value: PriceBasis) => put('prefs', { id: 'basis', value })
+
 /** Image d'une fiche ; undefined revient à l'illustration automatique. */
 export const setPhotoOf = (assetId: string, src?: string) => (src ? put('photos', { id: assetId, src }) : remove('photos', assetId))
 
@@ -68,7 +75,7 @@ export async function refreshQuotes(o: { only?: string[]; onProgress?: (d: numbe
     if (o.only) assets = assets.filter((a) => o.only!.includes(a.id))
     const sealedFile = assets.some((a) => a.marketId) ? await getSealed() : undefined
     const r = await fetchQuotes(assets, {
-      basis: settings().basis, at: Date.now(), getCard, usdToEur: fetchUsdToEur, onProgress: o.onProgress,
+      basis: getBasis(), at: Date.now(), now: today(), langPrices: langEnabled() ? langPrices : undefined, langOf: (id) => assetLang(id, all('transactions')), previous: new Map(all('quotes').map((q) => [q.id, q])), getCard, usdToEur: fetchUsdToEur, onProgress: o.onProgress,
       sealed: sealedFile && new Map(sealedFile.products.map((p) => [p[0], p])), sealedDate: sealedFile?.updated,
     })
     if (r.quotes.length) await applyDaily(r.quotes)

@@ -28,6 +28,16 @@ Compte environ 20 minutes la première fois. Tout est gratuit, avec un seul comp
 
 Cette clé ouvre uniquement ce dépôt. Ne la donne à personne et ne la colle nulle part ailleurs.
 
+## Prix des cartes françaises
+
+Le prix bas publié par Cardmarket mélange toutes les langues. Cardex utilise donc un second service, TCGGO, qui donne l'offre la plus basse par langue.
+
+1. Crée un compte sur https://rapidapi.com puis ouvre https://rapidapi.com/tcggopro/api/pokemon-tcg-api/pricing et choisis l'offre **Basic** à 0 $.
+   RapidAPI peut demander une carte bancaire. L'offre comprend 100 demandes par jour, et 0,005 $ par demande au-delà : Cardex s'arrête à 40 par appareil et 15 pour le veilleur. Une demande couvre jusqu'à 20 cartes.
+2. Copie ta clé (`X-RapidAPI-Key`) dans *Réglages > Cote*, sur chaque appareil. Pour le veilleur, ajoute-la aussi en secret GitHub sous le nom `RAPIDAPI_KEY`.
+
+Les cartes reverse et 1re édition gardent la tendance toutes langues : ce service ne les distingue pas.
+
 ## 4. Recevoir les alertes application fermée
 
 Une application web ne peut pas surveiller les prix quand elle est fermée. Le veilleur le fait à sa place, chaque matin, depuis GitHub.

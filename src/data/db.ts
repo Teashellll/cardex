@@ -15,7 +15,7 @@ let idb: IDBPDatabase | undefined
 export async function openDatabase() {
   if (DEMO) return
   try {
-    idb = await openDB('cardex', 2, {
+    idb = await openDB('cardex', 3, {
       upgrade(db) {
         // Nouvelle table : augmenter le numéro de version, les magasins manquants sont créés ici.
         for (const s of [...TABLES, 'cache']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, s === 'cache' ? undefined : { keyPath: 'id' })

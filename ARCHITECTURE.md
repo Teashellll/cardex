@@ -49,7 +49,8 @@ Supprimer le dossier retire la fonctionnalité partout.
 | --- | --- |
 | Nouveau style | `src/themes/<nom>/index.ts` et `style.css` : recopier les jetons d'un style existant |
 | Nouvelle donnée enregistrée | une interface et une ligne dans `TABLES` (`core/types.ts`), puis augmenter la version dans `data/db.ts` |
-| Nouvelle source de cote | `pickQuote` et `fetchQuotes` dans `core` |
+| Nouvelle source de cote | `pickQuote` et `fetchQuotes` dans `core` ; prix par langue dans `core/langprice.ts` |
+| Réglage commun à tous les appareils | une ligne dans la table `prefs`, comme `basis` |
 | Autre source de photos d'items | `tools/build-photos.ts` et `rankProducts` dans `core/items.ts` |
 | Nouveau type d'alerte | `AlertKind` dans `core/types.ts`, puis `check` et `describeRule` dans `core/alerts.ts` |
 | Autre stockage partagé | un `RemoteStore` avec `pull` et `push`, à côté de `data/sync/github.ts` |

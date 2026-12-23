@@ -8,7 +8,11 @@ export interface RawPricing {
   tcgplayer?: ({ updated?: string; unit?: string } & Record<string, unknown>) | null
 }
 export type RawVariants = Partial<Record<Variant, boolean>>
-export type PriceBasis = 'trend' | 'avg7' | 'avg30' | 'low'
+/** « lang » : offre la plus basse dans la langue de la carte, sinon tendance. */
+export type PriceBasis = 'lang' | 'trend' | 'avg7' | 'avg30'
+export const isBasis = (s?: string): s is PriceBasis => s === 'lang' || s === 'trend' || s === 'avg7' || s === 'avg30'
+/** Les cotes d'avant ce champ étaient des tendances. */
+export const kindOf = (q: Quote) => (q.source === 'manual' ? 'manual' : q.kind ?? 'trend')
 
 const pos = (n: unknown) => (typeof n === 'number' && isFinite(n) && n > 0 ? n : undefined)
 
@@ -30,7 +34,7 @@ export function pickQuote(
     const wantsHolo = variant === 'reverse' || (variant === 'holo' && !!variants?.normal)
     const exact = read(wantsHolo ? '-holo' : '')
     const r = exact ?? read(wantsHolo ? '' : '-holo')
-    if (r) return { ...r, source: 'cardmarket', sourceDate: cm.updated, approx: !exact || undefined }
+    if (r) return { ...r, source: 'cardmarket', sourceDate: cm.updated, approx: !exact || undefined, kind: basis === 'lang' ? 'trend' : basis, productId: pos(cm.idProduct) }
   }
   const tp = pricing?.tcgplayer
   if (tp && usdToEur) {
@@ -53,9 +57,11 @@ export function referencePrice(days: number, now: ISODate, quote?: Quote, histor
   let best: number | undefined, gap = Infinity
   for (const [d, p] of Object.entries(history?.points ?? {})) {
     const g = Math.abs(daysBetween(d, target))
+    if (history?.since && d < history.since) continue
     if (d < now && g <= slack && g < gap) [best, gap] = [p, g]
   }
   if (best) return best
+  if (quote && !['trend', 'avg7', 'avg30'].includes(kindOf(quote))) return undefined // moyennes toutes langues : pas comparables
   return days === 1 ? quote?.avg1 : days === 7 ? quote?.avg7 : quote?.avg30
 }
 

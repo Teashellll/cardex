@@ -36,7 +36,7 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
     if (type === 'sell' && qty > owned) return setError(`Tu n'en as que ${owned} en stock.`)
     setBusy(true)
     const a = asset ?? (await resolve())
-    await saveTransaction({ id: edit?.id, assetId: a.id, type, qty, unitPrice: unit, fees, date: f.date, note: f.note.trim() || undefined, ...(kind === 'card' ? { condition: f.condition, lang: f.lang } : {}) })
+    await saveTransaction({ id: edit?.id, assetId: a.id, type, qty, unitPrice: unit, fees, date: f.date, note: f.note.trim() || undefined, lang: f.lang, ...(kind === 'card' ? { condition: f.condition } : {}) })
     void refreshQuotes({ only: [a.id] })
     toast(edit ? 'Mouvement modifié.' : type === 'buy' ? `${a.name} ajouté au stock.` : `Vente de ${a.name} enregistrée.`)
     setBusy(false)
@@ -52,10 +52,10 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
       <Field label="Date">{(id) => <input id={id} type="date" max={today()} value={f.date} onChange={(e) => up({ date: e.target.value })} />}</Field>
       <Field label="Frais (port, commission)">{(id) => <MoneyInput id={id} value={f.fees} onChange={(v) => up({ fees: v })} placeholder="0,00" />}</Field>
     </div>
-    {kind === 'card' && <div className="grid2">
-      <Field label="État">{(id) => <select id={id} value={f.condition} onChange={(e) => up({ condition: e.target.value })}>{CONDITIONS.map(([v, l]) => <option key={v} value={v}>{v}, {l}</option>)}</select>}</Field>
+    <div className="grid2">
+      {kind === 'card' && <Field label="État">{(id) => <select id={id} value={f.condition} onChange={(e) => up({ condition: e.target.value })}>{CONDITIONS.map(([v, l]) => <option key={v} value={v}>{v}, {l}</option>)}</select>}</Field>}
       <Field label="Langue">{(id) => <select id={id} value={f.lang} onChange={(e) => up({ lang: e.target.value })}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
-    </div>}
+    </div>
     <Field label="Note (vendeur, rangement…)">{(id) => <input id={id} value={f.note} maxLength={200} onChange={(e) => up({ note: e.target.value })} />}</Field>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="row between"><span className="muted">{total != null ? `Total ${money(total)}` : ''}</span><Button kind="primary" type="submit" busy={busy}>{edit ? 'Enregistrer' : type === 'buy' ? 'Ajouter au stock' : 'Enregistrer la vente'}</Button></div>

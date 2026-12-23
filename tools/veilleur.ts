@@ -6,9 +6,13 @@ import { assetsToQuote, runDaily } from '../src/core/daily.ts'
 import { fetchCard, fetchQuotes, fetchUsdToEur, type RawCard, type SealedFile } from '../src/core/tcgdex.ts'
 import { mergeDumps } from '../src/core/merge.ts'
 import type { AlertEvent, Dump } from '../src/core/types.ts'
-import type { PriceBasis } from '../src/core/quotes.ts'
+import { assetLang, fetchLangPrices } from '../src/core/langprice.ts'
+import { isBasis, type PriceBasis } from '../src/core/quotes.ts'
 
-export interface WatchOptions { repo: string; token: string; topic?: string; basis?: PriceBasis; sealed?: SealedFile; appUrl?: string; timeZone?: string }
+export interface WatchOptions { repo: string; token: string; topic?: string; langKey?: string; sealed?: SealedFile; appUrl?: string; timeZone?: string }
+
+/** Avec 40 demandes par appareil, deux appareils et le veilleur restent sous les 100 gratuites. */
+const LANG_BUDGET = 15
 
 async function notify(topic: string, events: AlertEvent[], click?: string) {
   const send = (title: string, message: string, up?: boolean) => fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic, title, message, tags: up == null ? [] : [up ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], click }) })
@@ -22,11 +26,13 @@ export async function watch(o: WatchOptions) {
   if (!data) return { quoted: 0, failed: 0, alerts: 0 }
   const at = Date.now(), now = new Intl.DateTimeFormat('fr-CA', { timeZone: o.timeZone ?? 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
   const getCard = async (id: string): Promise<RawCard> => fetchCard(id, 'fr').catch((e: Error) => { if (e.message === 'HTTP 404') return fetchCard(id, 'en'); throw e })
-  const r = await fetchQuotes(assetsToQuote(data), { basis: o.basis ?? 'trend', at, getCard, usdToEur: fetchUsdToEur, sealed: o.sealed && new Map(o.sealed.products.map((p) => [p[0], p])), sealedDate: o.sealed?.updated })
+  const pref = data.prefs?.find((p) => p.id === 'basis' && !p.deleted)?.value, basis: PriceBasis = isBasis(pref) ? pref : 'lang', txs = data.transactions
+  let used = 0
+  const r = await fetchQuotes(assetsToQuote(data), { basis, at, now, getCard, langOf: (id) => assetLang(id, txs), previous: new Map(data.quotes.map((q) => [q.id, q])), langPrices: o.langKey ? async (kind, ids) => { const x = await fetchLangPrices(kind, ids, o.langKey!, LANG_BUDGET - used); used += x.used; return x.prices } : undefined, usdToEur: fetchUsdToEur, sealed: o.sealed && new Map(o.sealed.products.map((p) => [p[0], p])), sealedDate: o.sealed?.updated })
   const day = runDaily(data, r.quotes, now, at)
   // Une alerte déjà enregistrée aujourd'hui par le téléphone n'est pas renvoyée.
   const known = new Set(data.alertEvents.map((e) => e.id)), fresh = day.alertEvents.filter((e) => !known.has(e.id))
-  const patch: Dump = { app: 'cardex', version: 1, exportedAt: at, assets: [], transactions: [], wishes: [], photos: [], ...day, alertEvents: fresh }
+  const patch: Dump = { app: 'cardex', version: 1, exportedAt: at, assets: [], transactions: [], wishes: [], photos: [], prefs: [], ...day, alertEvents: fresh }
   for (let i = 0; ; i++) {
     try { await store.push(mergeDumps(data, patch), rev); break } catch (e) {
       if (!(e instanceof ConflictError) || i >= 3) throw e
@@ -39,11 +45,11 @@ export async function watch(o: WatchOptions) {
 }
 
 if (process.argv[1]?.endsWith('veilleur.ts')) {
-  const { DATA_REPO, DATA_TOKEN, NTFY_TOPIC, BASIS, APP_URL } = process.env
+  const { DATA_REPO, DATA_TOKEN, NTFY_TOPIC, RAPIDAPI_KEY, APP_URL } = process.env
   if (!DATA_REPO || !DATA_TOKEN) console.log('Veilleur non configuré : DATA_REPO et DATA_TOKEN manquent. Rien à faire.')
   else {
     const f = 'dist/data/sealed.json'
-    const r = await watch({ repo: DATA_REPO, token: DATA_TOKEN, topic: NTFY_TOPIC || undefined, basis: (BASIS || 'trend') as PriceBasis, appUrl: APP_URL || undefined, sealed: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined })
+    const r = await watch({ repo: DATA_REPO, token: DATA_TOKEN, topic: NTFY_TOPIC || undefined, langKey: RAPIDAPI_KEY || undefined, appUrl: APP_URL || undefined, sealed: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined })
     // Journal public si le dépôt l'est : uniquement des nombres, jamais le contenu du stock.
     console.log(`${r.quoted} cotes relevées, ${r.failed} en échec, ${r.alerts} alertes.`)
   }

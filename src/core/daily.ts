@@ -1,6 +1,6 @@
 import type { AlertEvent, AlertRule, Dump, ISODate, PriceHistory, Quote, Snapshot } from './types.ts'
 import { buildPositions, totals } from './portfolio.ts'
-import { compactPoints } from './quotes.ts'
+import { compactPoints, kindOf } from './quotes.ts'
 import { evaluateAlerts } from './alerts.ts'
 
 const alive = <T extends { deleted?: boolean }>(l: T[]) => l.filter((r) => !r.deleted)
@@ -22,8 +22,10 @@ export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'h
   const quotes = index(d.quotes), history = index(d.history)
   const changedHistory: PriceHistory[] = []
   for (const q of fresh) {
+    const before = quotes.get(q.id), old = history.get(q.id)
+    const since = before && kindOf(before) !== kindOf(q) ? now : old?.since
     quotes.set(q.id, q)
-    const h: PriceHistory = { id: q.id, updatedAt: at, points: compactPoints({ ...history.get(q.id)?.points, [now]: q.price }, now) }
+    const h: PriceHistory = { id: q.id, updatedAt: at, points: compactPoints({ ...old?.points, [now]: q.price }, now), ...(since ? { since } : {}) }
     history.set(q.id, h)
     changedHistory.push(h)
   }

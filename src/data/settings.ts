@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import type { PriceBasis } from '../core/quotes.ts'
 import { DEMO } from './env.ts'
 
 /** Préférences propres à cet appareil (non synchronisées : chaque écran garde son style et son mode). */
 export interface Settings {
   style: string
   mode: 'auto' | 'light' | 'dark'
-  basis: PriceBasis
+  /** Clé du service de prix par langue. */
+  langKey: string
   view: 'list' | 'grid'
   notifications: boolean
   syncRepo: string
@@ -14,7 +14,7 @@ export interface Settings {
   lastSync: number
   lastRefresh: number
 }
-const DEFAULTS: Settings = { style: 'recre', mode: 'auto', basis: 'trend', view: 'list', notifications: false, syncRepo: '', syncToken: '', lastSync: 0, lastRefresh: 0 }
+const DEFAULTS: Settings = { style: 'recre', mode: 'auto', langKey: '', view: 'list', notifications: false, syncRepo: '', syncToken: '', lastSync: 0, lastRefresh: 0 }
 const KEY = DEMO ? 'cardex-demo-settings' : 'cardex-settings'
 
 let state: Settings = DEFAULTS

@@ -60,11 +60,21 @@ export interface Quote extends Rec {
   fetchedAt: number
   /** Vrai si la version exacte n'est pas cotée et que l'on a pris une version voisine. */
   approx?: boolean
+  /** Nature du prix : « trend », « avg7 », « avg30 » ou « lang:FR ». On ne compare jamais deux natures entre elles. */
+  kind?: string
+  /** Jour du relevé par langue. */
+  langDate?: ISODate
+  /** Aucun prix connu dans cette langue : la cote affichée est la tendance toutes langues. */
+  langMissing?: string
+  /** Identifiant Cardmarket du produit. */
+  productId?: number
 }
 
 /** Historique de cote d'un asset : { "2026-12-22": 12.5 } */
 export interface PriceHistory extends Rec {
   points: Record<ISODate, number>
+  /** Début de la série comparable : date du dernier changement de nature de cote. */
+  since?: ISODate
 }
 
 /** Photo quotidienne du portefeuille, id = date. */
@@ -111,6 +121,11 @@ export interface Photo extends Rec {
   src: string
 }
 
+/** Réglage commun à tous les appareils. id = nom du réglage. */
+export interface Pref extends Rec {
+  value: string
+}
+
 /** Liste des tables. Ajouter une table = une ligne ici + une entrée dans TABLES. */
 export interface Tables {
   assets: Asset
@@ -122,9 +137,10 @@ export interface Tables {
   alertEvents: AlertEvent
   wishes: Wish
   photos: Photo
+  prefs: Pref
 }
 export type TableName = keyof Tables
-export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos']
+export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos', 'prefs']
 
 /** Contenu complet : format des sauvegardes et du fichier de synchronisation. */
 export type Dump = { app: 'cardex'; version: 1; exportedAt: number } & { [K in TableName]: Tables[K][] }

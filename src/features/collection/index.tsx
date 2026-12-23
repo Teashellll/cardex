@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { FeatureModule } from '../../app/module.ts'
 import { getCard, getCardRef, getSeries, type CardRef, type SetInfo } from '../../data/catalog/index.ts'
+import { getBasis } from '../../data/actions.ts'
+import { langEnabled, langPrices } from '../../data/langPrices.ts'
 import { useTable } from '../../data/db.ts'
-import { settings } from '../../data/settings.ts'
 import { go } from '../../app/router.ts'
 import { useAsync, useOwned } from '../../shared/hooks.ts'
 import { openCard, toCardLike } from '../../shared/CardSheet.tsx'
@@ -43,14 +44,18 @@ function SetPage({ set, owned }: { set: SetInfo; owned: Map<string, number> }) {
   const list = inScope.filter((x) => (f === 'have' ? owned.has(x.id) : f === 'miss' ? !owned.has(x.id) : f === 'wish' ? wishes.has(x.id) : true))
   const missing = inScope.filter((x) => !owned.has(x.id))
   const estimate = async () => {
-    let sum = 0, quoted = 0, done = 0
+    let sum = 0, french = 0, done = 0
+    const found: { price: number; id?: number }[] = []
     await pool(missing, 6, async (x) => {
       const card = await getCard(x.id).catch(() => undefined)
-      const q = card && pickQuote(card.pricing, card.variants, card.variants?.normal ? 'normal' : 'holo', settings().basis)
-      if (q) { sum += q.price; quoted++ }
+      const q = card && pickQuote(card.pricing, card.variants, card.variants?.normal ? 'normal' : 'holo', getBasis())
+      if (q) found.push({ price: q.price, id: q.productId })
       setCost(`Calcul en cours : ${++done}/${missing.length}`)
     })
-    setCost(quoted ? `Environ ${money(sum)} pour ${plural(quoted, 'carte manquante', 'cartes manquantes')}${quoted < missing.length ? ` (${missing.length - quoted} sans cote)` : ''}` : 'Aucune cote disponible pour le moment.')
+    const byLang = getBasis() === 'lang' && langEnabled() ? await langPrices('cards', found.flatMap((x) => x.id ?? [])) : undefined
+    for (const x of found) { const fr = x.id ? byLang?.get(x.id)?.FR : undefined; if (fr) french++; sum += fr ?? x.price }
+    const quoted = found.length
+    setCost(quoted ? `Environ ${money(sum)} pour ${plural(quoted, 'carte manquante', 'cartes manquantes')}${quoted < missing.length ? ` (${missing.length - quoted} sans cote)` : ''}. ${french ? `Prix français pour ${french} d’entre elles, tendance toutes langues pour le reste.` : 'Calculé sur la tendance toutes langues.'}` : 'Aucune cote disponible pour le moment.')
   }
   const copy = () => navigator.clipboard.writeText(`${set.name} : ${plural(missing.length, 'carte manquante', 'cartes manquantes')}\n` + missing.map((x) => `${x.localId} ${x.name}`).join('\n')).then(() => toast('Liste copiée.'), () => toast('Le navigateur refuse la copie.'))
   return <div className="page">
