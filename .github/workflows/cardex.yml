@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages1.outputs.page_url || steps.pages2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,7 +49,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - id: pages
+      # GitHub met parfois quelques secondes à retrouver le paquet qu'il vient d'enregistrer : pause, puis seconde tentative.
+      - run: sleep 10
+      - id: pages1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.pages1.outcome == 'failure'
+        run: sleep 60
+      - id: pages2
+        if: steps.pages1.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Veilleur des cotes et alertes
         env:
@@ -57,5 +65,5 @@ jobs:
           DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          APP_URL: ${{ steps.pages.outputs.page_url }}
+          APP_URL: ${{ steps.pages1.outputs.page_url || steps.pages2.outputs.page_url }}
         run: node tools/veilleur.ts
