@@ -17,5 +17,15 @@ export const assetSubtitle = (a: Asset) => a.kind === 'item' ? a.itemType ?? 'It
 export const langName = (code: string) => (LANGS.find(([c]) => c === code)?.[1] ?? code).toLowerCase()
 /** Numéros de langue des filtres Cardmarket. */
 const CM_LANG: Record<string, number> = { EN: 1, FR: 2, DE: 3, ES: 4, IT: 5, JP: 7, KR: 10 }
-/** Page Cardmarket du produit, filtrée sur la langue et l'état Near Mint ; sinon recherche : fonctionne pour les cartes comme pour les items. */
-export const marketUrl = (a: { name: string; kind?: string; marketId?: number }, productId = a.marketId, lang?: string) => productId ? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${productId}${lang && CM_LANG[lang] ? `&language=${CM_LANG[lang]}` : ''}${a.kind === 'card' ? '&minCondition=2' : ''}` : `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+const CM_CONDITION = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'] // 1 à 7 sur Cardmarket
+const CM_FRANCE = 12
+/** Page Cardmarket du produit, filtrée comme un acheteur le ferait : langue, vendeur en France, état de la carte ou mieux. */
+export function marketUrl(a: { name: string; kind?: string; marketId?: number }, o: { productId?: number; lang?: string; condition?: string } = {}) {
+  const id = o.productId ?? a.marketId
+  if (!id) return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+  const q = new URLSearchParams({ idProduct: String(id), sellerCountry: String(CM_FRANCE) })
+  if (o.lang && CM_LANG[o.lang]) q.set('language', String(CM_LANG[o.lang]))
+  const c = CM_CONDITION.indexOf(o.condition ?? '')
+  if (a.kind === 'card' && c >= 0) q.set('minCondition', String(c + 1))
+  return `https://www.cardmarket.com/fr/Pokemon/Products?${q}`
+}

@@ -10,7 +10,7 @@ import { PriceRow } from './PriceRound.tsx'
 import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
 import { usePositions } from './hooks.ts'
-import { assetLang } from '../core/langprice.ts'
+import { assetCondition, assetLang } from '../core/langprice.ts'
 import { assetSubtitle, langName, marketUrl, SOURCES } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { byDate } from '../core/portfolio.ts'
@@ -58,7 +58,7 @@ function AssetSheet({ id }: { id: string }) {
         <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} à {money(t.unitPrice)}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
           <Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></li>)}</ul>
       </Section>
-      <a className="ext" href={marketUrl(asset, quote?.productId, assetLang(id, txs))} target="_blank" rel="noreferrer">Voir sur Cardmarket <ExternalLink size={15} aria-hidden /></a>
+      <a className="ext" href={marketUrl(asset, { productId: quote?.productId, lang: assetLang(id, txs), condition: assetCondition(id, txs) })} target="_blank" rel="noreferrer">Voir sur Cardmarket <ExternalLink size={15} aria-hidden /></a>
     </div>
   </div>
 }

@@ -30,7 +30,7 @@ Cette clé ouvre uniquement ce dépôt. Ne la donne à personne et ne la colle n
 
 ## Prix des cartes françaises
 
-**Sans clé ni compte :** *Stock > Relever les prix* ouvre chaque page Cardmarket filtrée sur la langue et l'état Near Mint ; il suffit de recopier la première offre. Cardmarket interdit la lecture automatique de ses pages.
+**Sans clé ni compte :** *Stock > Relever les prix* ouvre chaque page Cardmarket filtrée sur la langue, les vendeurs en France et l'état de la carte ; il suffit de recopier la première offre. Cardmarket bloque la lecture automatique de ses pages.
 
 **Automatique, avec une clé :**
 

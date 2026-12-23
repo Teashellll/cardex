@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { assetLang, fetchLangPrices, parseLangRows } from '../src/core/langprice'
+import { marketUrl } from '../src/shared/labels'
+import { assetCondition, assetLang, fetchLangPrices, parseLangRows } from '../src/core/langprice'
 import { fetchQuotes, type QuoteOptions } from '../src/core/tcgdex'
 import { runDaily } from '../src/core/daily'
 import { referencePrice } from '../src/core/quotes'
@@ -53,4 +54,11 @@ it('changer de nature de cote ne déclenche pas de fausse alerte', () => {
   expect(r.alertEvents).toHaveLength(0)
   expect(r.history[0].since).toBe('2026-12-23')
   expect(referencePrice(7, '2026-12-30', fr, { ...r.history[0] })).toBe(159)
+})
+
+it('ouvre les offres françaises dans l’état de la carte', () => {
+  expect(assetCondition('a', [tx({ condition: 'NM' }), tx({ condition: 'EX', date: '2026-05-01' })])).toBe('EX')
+  const u = new URL(marketUrl({ name: 'X', kind: 'card' }, { productId: 918982, lang: 'FR', condition: 'EX' }))
+  expect(Object.fromEntries(u.searchParams)).toEqual({ idProduct: '918982', sellerCountry: '12', language: '2', minCondition: '3' })
+  expect(marketUrl({ name: 'Display', kind: 'item', marketId: 5 }, { lang: 'FR', condition: 'NM' })).not.toContain('minCondition')
 })
