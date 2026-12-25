@@ -123,7 +123,7 @@ function Page() {
     if (!list.length) return
     // La pile est vidée avant l'écriture : un second appui ne trouve plus rien à ajouter.
     setRows(() => []); saved = []; lastCard.current = ''
-    await addPurchases(list.map((r) => ({ card: r.hits[r.pick].card, variant: r.variant ?? 'normal', qty: r.qty, unitPrice: parseAmount(r.price) ?? 0, date: today(), condition: 'NM', lang: 'FR' })))
+    await addPurchases(list.map((r) => ({ card: r.hits[r.pick].card, variant: r.variant ?? 'normal', qty: r.qty, unitPrice: parseAmount(r.price), date: today(), condition: 'NM', lang: 'FR' })))
     toast(`${plural(list.length, 'carte ajoutée', 'cartes ajoutées')} au stock.`)
     void refreshQuotes()
   }
@@ -139,13 +139,13 @@ function Page() {
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; if (f?.length) void photos(f).finally(() => { e.target.value = '' }) }} />
     </div>
     {rows.length > 0 && <Section title={`Pile de scan : ${plural(rows.length, 'carte')}`} action={<Button kind="primary" onClick={() => void saveAll()}>Tout ajouter au stock</Button>}>
-      {noPrice > 0 && <p className="muted">{plural(noPrice, 'carte')} sans prix : enregistrée{noPrice > 1 ? 's' : ''} à 0 €, à corriger ensuite si besoin.</p>}
+      {noPrice > 0 && <p className="muted">{plural(noPrice, 'carte')} sans prix : enregistrée{noPrice > 1 ? 's' : ''} avec un prix inconnu, hors du calcul du gain. Tape 0 pour une carte reçue ou sortie d’un booster.</p>}
       <ul className="scanrows">{rows.map((r) => { const c = r.hits[r.pick].card; return <li key={r.key}>
         <CardImage card={toCardLike(c)} />
         <div className="stack"><div><b>{c.name}</b><small>{c.set.name} {cardNumber({ localId: c.localId, setOfficial: c.set.official })}</small></div>
           {r.hits.length > 1 && <div className="alts" role="group" aria-label="Autres possibilités">{r.hits.slice(0, 6).map((h, i) => <button type="button" key={h.card.id} aria-pressed={i === r.pick} title={`${h.card.name}, ${h.card.set.name}`} aria-label={`${h.card.name}, ${h.card.set.name}`} onClick={() => { patch(r.key, { pick: i }); void loadVariants(r.key, h.card) }}><CardImage card={toCardLike(h.card)} /></button>)}</div>}
           <div className="scanfields">
-            <Field label="Prix payé">{(id) => <MoneyInput id={id} value={r.price} onChange={(price) => patch(r.key, { price })} placeholder="0,00" />}</Field>
+            <Field label="Prix payé">{(id) => <MoneyInput id={id} value={r.price} onChange={(price) => patch(r.key, { price })} placeholder="inconnu" />}</Field>
             <Field label="Qté">{(id) => <input id={id} type="number" min={1} value={r.qty} onChange={(e) => patch(r.key, { qty: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />}</Field>
             {r.variants.length > 1 && <Field label="Version">{(id) => <select id={id} value={r.variant} onChange={(e) => patch(r.key, { variant: e.target.value as Variant })}>{r.variants.map((v) => <option key={v} value={v}>{VARIANTS[v]}</option>)}</select>}</Field>}
           </div>

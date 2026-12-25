@@ -14,6 +14,9 @@ export const APPROX: Record<NonNullable<Quote['approxWhy']>, string> = {
   shadowless: 'Cardmarket réunit ici la 1ʳᵉ édition et la version sans ombre',
 }
 
+/** Combien de pièces sont hors du calcul du gain. Après une vente partielle le nombre peut être une moyenne. */
+export const unknownText = (unknown: number, qty: number) => unknown >= qty ? 'Prix payé inconnu : aucun gain n’est calculé.' : `Prix payé inconnu pour ${unknown.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} sur ${qty} : le gain et le prix moyen portent sur les autres.`
+
 const RARITY: Record<string, string> = {
   Common: 'Commune', Uncommon: 'Peu commune', Rare: 'Rare', 'Holo Rare': 'Rare holo', 'Rare Holo': 'Rare holo', 'Double rare': 'Double rare', 'Ultra Rare': 'Ultra rare',
   'Illustration rare': 'Illustration rare', 'Special illustration rare': 'Illustration spéciale rare', 'Hyper rare': 'Hyper rare', 'Mega Hyper Rare': 'Méga hyper rare', 'Secret Rare': 'Rare secrète', Promo: 'Promo',

@@ -6,6 +6,8 @@ export interface DayState {
   date: ISODate
   value: number
   invested: number
+  /** Gain latent, sans les pièces au prix payé inconnu. */
+  gain: number
   /** Gains déjà encaissés depuis le début, ventes à perte déduites. */
   realized: number
 }
@@ -16,7 +18,7 @@ export interface DayState {
  * Avant la première cote connue d'une fiche, sa valeur est son prix payé : aucun gain ni perte n'est supposé.
  */
 export function timeline(txs: Transaction[], history: PriceHistory[], dates: ISODate[]): DayState[] {
-  const days = [...new Set(dates)].sort().map((date): DayState => ({ date, value: 0, invested: 0, realized: 0 }))
+  const days = [...new Set(dates)].sort().map((date): DayState => ({ date, value: 0, invested: 0, gain: 0, realized: 0 }))
   const byId = new Map(history.map((h) => [h.id, h]))
   for (const [id, list] of groupByAsset(txs)) {
     const steps = ledger(list), points = Object.entries(byId.get(id)?.points ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
@@ -29,9 +31,10 @@ export function timeline(txs: Transaction[], history: PriceHistory[], dates: ISO
       if (!now?.qty) continue
       d.invested += now.cost
       d.value += p ? points[p - 1][1] * now.qty : now.cost
+      if (p) d.gain += points[p - 1][1] * (now.qty - now.unknown) - now.cost
     }
   }
-  return days.map((d) => ({ date: d.date, value: round(d.value), invested: round(d.invested), realized: round(d.realized) }))
+  return days.map((d) => ({ date: d.date, value: round(d.value), invested: round(d.invested), gain: round(d.gain), realized: round(d.realized) }))
 }
 
 export interface PeriodResult {
@@ -50,5 +53,5 @@ export function periodResult(now: { gain: number; realized: number }, txs: Trans
   if (!followed || followed >= today) return undefined
   const base = followed > from ? followed : from
   const [b] = timeline(txs, history, [base])
-  return { gain: round(total - (b.value - b.invested + b.realized)), ...(followed > from ? { since: followed } : {}) }
+  return { gain: round(total - (b.gain + b.realized)), ...(followed > from ? { since: followed } : {}) }
 }

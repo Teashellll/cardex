@@ -36,6 +36,7 @@ tests/        core, stockage, synchronisation et veilleur ; `fiabilite` et `stoc
 - **Résultat global** = valeur estimée + ventes encaissées − dépenses totales. **Résultat sur une période** = le même calcul, moins sa valeur au début de la période (`core/timeline.ts`).
 - La courbe de valeur est recalculée depuis l'historique des cotes ; les photos quotidiennes (`snapshots`) n'indiquent plus que les jours suivis. Avant sa première cote, une fiche vaut son prix payé.
 - **Valeur notée et marché cohabitent** : la valeur notée compte dans le stock, la cote automatique (`market`) nourrit les alertes et les variations (`signal` dans `core/valuation.ts`).
+- **Prix payé inconnu** (`priceUnknown`) : la pièce compte dans la valeur, jamais dans l'investi ni dans le gain. À la vente, pièces à prix connu et inconnu partent au prorata. Un achat à 0 € sans cette marque est un cadeau.
 - `sameSeries` (`core/quotes.ts`) empêche de prendre un changement de source, de produit ou de précision pour une hausse.
 - `cardQuote` lit la cote impression par impression. Une cote non exacte porte `approx` et sa raison `approxWhy`.
 

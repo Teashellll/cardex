@@ -41,7 +41,7 @@ export function CardSheet({ card, onSaved }: { card: CardRef; onSaved?: () => vo
       <p className="bigprice">{loading ? 'Cote en cours…' : error ? 'Cote indisponible' : quote ? money(quote.price) : 'Pas encore cotée'}</p>
       {quote?.productId && variant !== 'reverse' && variant !== 'firstEdition' && <FrenchPrice id={quote.productId} />}
       {quote && <p className="muted">Tendance toutes langues. Moyenne 7 jours {money(quote.avg7)}, 30 jours {money(quote.avg30)}{quote.approx ? `. ${APPROX[quote.approxWhy ?? 'version']}.` : ''}</p>}
-      {mine.map((p) => <button type="button" className="rowlink" key={p.asset.id} onClick={() => openAsset(p.asset.id)}>En stock : {p.qty} × {VARIANTS[p.asset.variant ?? 'normal']}{p.asset.grade ? ` ${p.asset.grade}` : ''}, prix moyen {money(p.avgCost)}</button>)}
+      {mine.map((p) => <button type="button" className="rowlink" key={p.asset.id} onClick={() => openAsset(p.asset.id)}>En stock : {p.qty} × {VARIANTS[p.asset.variant ?? 'normal']}{p.asset.grade ? ` ${p.asset.grade}` : ''}, prix moyen {p.qty > p.unknown ? money(p.avgCost) : 'inconnu'}</button>)}
       <Button icon={Heart} aria-pressed={!!wish} onClick={async () => { if (wish) await remove('wishes', card.id); else await put('wishes', { id: card.id, name: card.name, setName: card.set.name }); toast(wish ? 'Retirée des cartes recherchées.' : 'Ajoutée aux cartes recherchées.') }}>{wish ? 'Recherchée' : 'Marquer comme recherchée'}</Button>
       <h3>Ajouter au stock</h3>
       {options.length > 1 && <Segmented label="Version" value={variant} onChange={setPicked} options={options.map((v) => [v, VARIANTS[v]])} />}

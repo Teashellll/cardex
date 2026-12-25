@@ -42,6 +42,7 @@ function Figures() {
           <li><b>Valeur estimée</b> : ton prix noté s’il existe, sinon la cote automatique. Frais et commissions de revente non déduits.</li>
           <li><b>Investi</b> : ce que t’ont coûté les pièces encore en stock, frais compris.</li>
           <li><b>Résultat global</b> : {signedMoney(t.gain)} sur le stock et {signedMoney(t.realized)} sur tes ventes{o.ratio != null && <>, soit {percent(o.ratio)} des {money(b.all.spent)} dépensés depuis le début</>}.</li>
+          <li><b>Prix inconnu</b> : une pièce dont tu as oublié le prix compte dans la valeur, jamais dans le gain. Une pièce à 0 € est considérée comme gratuite.</li>
           <li>Un achat ajouté avec une date passée est compté au prix payé jusqu’à sa première cote connue.</li></ul>
 }
 
@@ -66,6 +67,7 @@ function Hero() {
       <div className="hero-fig"><div className="score"><h1>Valeur estimée du stock</h1><p className="figure">{money(t.value)}</p><Delta amount={t.gain} ratio={t.invested ? t.gainPct : undefined} size={18} />{best.length > 0 && <div className="fan" aria-hidden>{best.map((p) => <CardImage key={p.asset.id} card={p.asset} />)}</div>}</div>
         <dl className="facts"><div><dt>Investi</dt><dd>{money(t.invested)}</dd></div><div><dt>Résultat global</dt><dd>{signedMoney(o.result)}</dd></div><div><dt>Pièces</dt><dd>{t.count.toLocaleString('fr-FR')}</dd></div></dl>
         <button type="button" className="how" onClick={() => openSheet('D’où viennent ces chiffres ?', <Figures />)}>D’où viennent ces chiffres ?</button>
+        {t.unknown > 0 && <p className="note">{plural(Math.ceil(t.unknown), 'pièce')} au prix payé inconnu : dans la valeur, pas dans le gain.</p>}
         {t.unquoted > 0 && <p className="note">{plural(t.unquoted, 'fiche')} sans cote : comptée{t.unquoted > 1 ? 's' : ''} au prix payé.</p>}
       </div>
       <div className="hero-chart">

@@ -156,3 +156,4 @@ summary { cursor: pointer; min-height: 32px; font-weight: 600; } details > .fiel
 .doubt { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; font-size: .74rem; font-weight: 600; color: var(--ink); }
 .how { justify-self: start; min-height: 44px; font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .howlist { display: grid; gap: 12px; max-width: 62ch; }
 .sheet-table { width: 100%; border-collapse: collapse; } .sheet-table th, .sheet-table td { padding: 10px 8px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; } .sheet-table th:first-child { text-align: left; } .sheet-table small { display: block; color: var(--ink-2); } .sheet-table tbody tr:last-child > * { border-bottom: 0; }
+.check small { display: block; }

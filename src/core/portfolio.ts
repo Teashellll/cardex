@@ -16,6 +16,8 @@ export interface Position {
   firstDate: ISODate
   lastDate: ISODate
   quoted: boolean
+  /** Pièces en stock dont le prix payé est inconnu : comptées dans la valeur, pas dans le gain. */
+  unknown: number
   /** Exemplaires vendus sans achat correspondant à cette date. */
   missing: number
 }
@@ -28,22 +30,40 @@ export const byDate = (a: Transaction, b: Transaction) =>
   a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === 'buy' ? -1 : 1) || a.id.localeCompare(b.id)
 
 /** Un mouvement et l'état de la fiche juste après lui. */
-export interface Step { tx: Transaction; qty: number; cost: number; realized: number; /** Argent sorti (achat, frais compris) ou rentré (vente, frais déduits). */ cash: number }
+export interface Step {
+  tx: Transaction
+  qty: number
+  /** Part du stock achetée à un prix inconnu. Peut être fractionnaire après une vente, répartie au prorata. */
+  unknown: number
+  /** Coût des pièces dont le prix est connu. */
+  cost: number
+  realized: number
+  /** Argent sorti (achat, frais compris) ou rentré (vente, frais déduits). */
+  cash: number
+  /** Part de `cash` d'une vente dont le prix d'achat est inconnu : encaissée, mais sans gain calculable. */
+  cashUnknown: number
+}
 
-/** Déroule les mouvements d'un seul asset dans l'ordre des dates. Le coût moyen ne change pas à la vente. */
+/**
+ * Déroule les mouvements d'un seul asset dans l'ordre des dates. Le coût moyen ne change pas à la vente.
+ * Une vente puise dans les pièces à prix connu et inconnu à proportion du stock : rien ne permet de savoir laquelle est partie.
+ */
 export function ledger(txs: Transaction[]): Step[] {
-  let qty = 0, cost = 0
+  let qty = 0, unknown = 0, cost = 0
   return [...txs].sort(byDate).map((tx) => {
     if (tx.type === 'buy') {
-      const cash = tx.qty * tx.unitPrice + tx.fees
+      const cash = tx.priceUnknown ? 0 : tx.qty * tx.unitPrice + tx.fees
       qty += tx.qty
+      if (tx.priceUnknown) unknown += tx.qty
       cost += cash
-      return { tx, qty, cost, realized: 0, cash }
+      return { tx, qty, unknown, cost, realized: 0, cash, cashUnknown: 0 }
     }
-    const sold = Math.min(tx.qty, qty), out = qty ? (sold * cost) / qty : 0, cash = sold * tx.unitPrice - tx.fees
+    const sold = Math.min(tx.qty, qty), part = qty ? sold / qty : 0, blind = qty ? unknown / qty : 0
+    const cash = sold * tx.unitPrice - tx.fees, cashUnknown = cash * blind, out = cost * part
     qty -= sold
+    unknown = qty ? unknown * (1 - part) : 0
     cost = qty ? cost - out : 0
-    return { tx, qty, cost, realized: cash - out, cash }
+    return { tx, qty, unknown, cost, realized: cash - cashUnknown - out, cash, cashUnknown }
   })
 }
 
@@ -62,14 +82,16 @@ export interface Balance {
   realized: number
   wins: number
   losses: number
+  /** Encaissé sur des pièces au prix d'achat inconnu : compris dans `sold`, absent de `realized`. */
+  soldUnknown: number
   bought: number
   soldQty: number
 }
 const add = (b: Balance, x: Step) => {
-  if (x.tx.type === 'buy') { b.spent += x.cash; b.bought += x.tx.qty } else { b.sold += x.cash; b.soldQty += x.tx.qty; b.realized += x.realized; if (x.realized > 0) b.wins += x.realized; else b.losses -= x.realized }
+  if (x.tx.type === 'buy') { b.spent += x.cash; b.bought += x.tx.qty } else { b.sold += x.cash; b.soldUnknown += x.cashUnknown; b.soldQty += x.tx.qty; b.realized += x.realized; if (x.realized > 0) b.wins += x.realized; else b.losses -= x.realized }
 }
-const clean = (b: Balance): Balance => ({ ...b, spent: round(b.spent), sold: round(b.sold), realized: round(b.realized), wins: round(b.wins), losses: round(b.losses) })
-const blank = (): Balance => ({ spent: 0, sold: 0, realized: 0, wins: 0, losses: 0, bought: 0, soldQty: 0 })
+const clean = (b: Balance): Balance => ({ ...b, spent: round(b.spent), sold: round(b.sold), soldUnknown: round(b.soldUnknown), realized: round(b.realized), wins: round(b.wins), losses: round(b.losses) })
+const blank = (): Balance => ({ spent: 0, sold: 0, soldUnknown: 0, realized: 0, wins: 0, losses: 0, bought: 0, soldQty: 0 })
 
 /** Bilan de tous les mouvements, et par année (la plus récente d'abord). */
 export function balance(txs: Transaction[]): { all: Balance; years: [string, Balance][] } {
@@ -81,6 +103,9 @@ export function balance(txs: Transaction[]): { all: Balance; years: [string, Bal
   }
   return { all: clean(total), years: [...years].sort(([a], [b]) => b.localeCompare(a)).map(([y, b]) => [y, clean(b)]) }
 }
+
+/** Un achat à 0 € sans précision : cadeau, booster, ou prix oublié ? */
+export const isFree = (t: Transaction) => t.type === 'buy' && !t.priceUnknown && t.unitPrice === 0 && t.fees === 0
 
 /** Résultat global : ce que vaut le stock en plus de son coût, plus ce que les ventes ont rapporté, rapporté au total dépensé. */
 export function overall(t: { gain: number; realized: number }, spent: number) {
@@ -116,10 +141,12 @@ export function buildPositions(assets: Asset[], txs: Transaction[], quotes: Map<
     const { qty, cost, realized } = replay(list)
     const quote = quotes.get(asset.id)
     const value = quote ? round(quote.price * qty) : cost
+    const unknown = ledger(list).at(-1)!.unknown, known = qty - unknown
+    const gain = quote ? round(quote.price * known - cost) : 0
     const dates = list.map((t) => t.date).sort()
     return [{
-      asset, qty, invested: cost, avgCost: qty ? round(cost / qty) : 0, quote, value, realized,
-      gain: round(value - cost), gainPct: cost ? (value - cost) / cost : 0,
+      asset, qty, invested: cost, avgCost: known > 1e-9 ? round(cost / known) : 0, quote, value, realized,
+      unknown: round(unknown), gain, gainPct: cost ? gain / cost : 0,
       firstDate: dates[0], lastDate: dates[dates.length - 1], quoted: !!quote, missing: shortfall(list).missing,
     }]
   })
@@ -127,9 +154,9 @@ export function buildPositions(assets: Asset[], txs: Transaction[], quotes: Map<
 
 export function totals(positions: Position[]) {
   const sum = (f: (p: Position) => number) => round(positions.reduce((s, p) => s + f(p), 0))
-  const invested = sum((p) => p.invested), value = sum((p) => p.value)
+  const invested = sum((p) => p.invested), value = sum((p) => p.value), gain = sum((p) => p.gain)
   return {
-    invested, value, gain: round(value - invested), gainPct: invested ? (value - invested) / invested : 0,
+    invested, value, gain, gainPct: invested ? gain / invested : 0, unknown: sum((p) => p.unknown),
     realized: sum((p) => p.realized), count: sum((p) => p.qty), unquoted: positions.filter((p) => p.qty && !p.quoted).length,
   }
 }

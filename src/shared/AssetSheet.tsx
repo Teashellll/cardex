@@ -11,7 +11,7 @@ import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
 import { usePositions, useQuote } from './hooks.ts'
 import { MarketLink } from './MarketLink.tsx'
-import { APPROX, assetSubtitle, langName, SOURCES } from './labels.ts'
+import { APPROX, assetSubtitle, langName, SOURCES, unknownText } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { byDate } from '../core/portfolio.ts'
 import { longDate, money, percent, plural, signedMoney } from '../core/format.ts'
@@ -47,13 +47,14 @@ function AssetSheet({ id }: { id: string }) {
     <div className="stack">
       <p className="muted">{assetSubtitle(asset)}</p>
       <div><p className="bigprice">{quote ? money(quote.price) : 'Pas de cote'}</p>
-        {pos && pos.qty > 0 && quote && <Delta amount={pos.gain} ratio={pos.invested ? pos.gainPct : undefined} />}
+        {pos && pos.qty > pos.unknown && quote && <Delta amount={pos.gain} ratio={pos.invested ? pos.gainPct : undefined} />}
         <p className="muted">{quote ? `${origin(quote, asset)}.` : auto ? 'Elle arrivera à la prochaine actualisation, ou saisis-la à la main.' : 'Saisis-la pour suivre la valeur.'}</p>
         {market && <p>Tendance du marché : <b>{money(market.price)}</b>{d.move != null && Math.abs(d.move) >= 0.005 ? `, ${percent(d.move)} depuis ton relevé` : ''}. <span className="muted">Toutes langues et tous états. Tes alertes suivent ce prix.</span></p>}
         {d.why === 'moved' && <p className="warn">Le marché a bougé depuis ton relevé : pense à revoir ton prix.</p>}
         {d.why === 'old' && <p className="warn">Prix noté il y a {d.days} jours : pense à le revoir.</p>}</div>
       {trend?.avg7 != null && <dl className="facts"><div><dt>Toutes langues, 7 j</dt><dd>{money(trend.avg7)}</dd></div><div><dt>Toutes langues, 30 j</dt><dd>{money(trend.avg30)}</dd></div></dl>}
-      {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty ? money(pos.avgCost) : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur estimée</dt><dd>{money(pos.value)}</dd></div></dl>}
+      {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty > pos.unknown ? money(pos.avgCost) : pos.qty ? 'inconnu' : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur estimée</dt><dd>{money(pos.value)}</dd></div></dl>}
+      {pos && pos.unknown > 0 && <p className="muted">{unknownText(pos.unknown, pos.qty)}</p>}
       {pos && pos.realized !== 0 && <p className="muted">Déjà gagné sur tes ventes : {signedMoney(pos.realized)}</p>}
       {pos && pos.missing > 0 && <p className="warn" role="alert">Une vente dépasse le stock présent à sa date ({pos.missing} en trop). Corrige les dates ou les quantités ci-dessous : cette vente n’est pas comptée dans tes gains.</p>}
       <div className="row wrap">
@@ -65,11 +66,11 @@ function AssetSheet({ id }: { id: string }) {
       <Section title="Cardmarket"><MarketLink asset={asset} /></Section>
       {points.length > 0 && <Section title="Évolution de la cote">
         {points.length < 3 && <p className="muted">La courbe se remplit d’un point par jour.</p>}
-        <LineChart label={`Cote de ${asset.name}`} height={190} series={[{ name: 'Cote', color: 'var(--c1)', points, area: true }]} refLine={pos?.qty ? { name: 'Ton prix moyen', value: pos.avgCost } : undefined} />
+        <LineChart label={`Cote de ${asset.name}`} height={190} series={[{ name: 'Cote', color: 'var(--c1)', points, area: true }]} refLine={pos && pos.qty > pos.unknown ? { name: 'Ton prix moyen', value: pos.avgCost } : undefined} />
       </Section>}
       {assetPanels().map((p) => <p.Component key={p.id} asset={asset} />)}
       <Section title={plural(txs.length, 'mouvement')}>
-        <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} à {money(t.unitPrice)}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
+        <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} {t.priceUnknown ? 'à un prix inconnu' : `à ${money(t.unitPrice)}`}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
           <Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></li>)}</ul>
       </Section>
     </div>

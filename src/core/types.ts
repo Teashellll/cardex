@@ -39,6 +39,8 @@ export interface Transaction extends Rec {
   type: 'buy' | 'sell'
   qty: number
   unitPrice: number
+  /** Achat dont on a oublié le prix : unitPrice vaut 0 mais ce n'est pas un cadeau, la pièce reste hors du calcul du gain. */
+  priceUnknown?: boolean
   fees: number
   date: ISODate
   condition?: string

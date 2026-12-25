@@ -42,7 +42,7 @@ describe('courbe', () => {
   it('un achat ajouté après coup compte des deux côtés, sans fausse perte', () => {
     const txs = [tx({ unitPrice: 100 }), tx({ assetId: 'b', unitPrice: 500 })]
     const h = [hist({ '2026-11-01': 110 }), hist({ [T]: 520 }, 'b')]
-    expect(timeline(txs, h, ['2026-11-01', T])).toEqual([{ date: '2026-11-01', value: 610, invested: 600, realized: 0 }, { date: T, value: 630, invested: 600, realized: 0 }])
+    expect(timeline(txs, h, ['2026-11-01', T])).toEqual([{ date: '2026-11-01', value: 610, invested: 600, gain: 10, realized: 0 }, { date: T, value: 630, invested: 600, gain: 30, realized: 0 }])
   })
   it('donne le même état que le rejeu complet, à chaque date', () => {
     let seed = 7
@@ -64,7 +64,7 @@ describe('bilan', () => {
   it('sépare les années, les ventes gagnantes et perdantes', () => {
     const b = balance(txs)
     expect(b.years.map(([y]) => y)).toEqual(['2026', '2025'])
-    expect(b.years[0][1]).toEqual({ spent: 50, sold: 69, realized: 8, wins: 18, losses: 10, bought: 1, soldQty: 2 })
+    expect(b.years[0][1]).toEqual({ spent: 50, sold: 69, soldUnknown: 0, realized: 8, wins: 18, losses: 10, bought: 1, soldQty: 2 })
     expect(b.all).toMatchObject({ spent: 72, sold: 69, realized: 8 })
   })
   it('résultat global = valeur + encaissé − dépensé', () => {
@@ -154,5 +154,36 @@ describe('ta valeur et le marché, côte à côte', () => {
       expect(r.history[0].since).toBe(T)
     }
     expect(runDaily(base, [quote({ price: 90 })], T, 9).alertEvents).toHaveLength(1)
+  })
+})
+
+describe('prix payé inconnu', () => {
+  const lost = (p: Partial<Transaction> = {}) => tx({ unitPrice: 0, priceUnknown: true, ...p })
+  const pos = (txs: Transaction[], price?: number) => buildPositions([asset()], txs, new Map(price ? [['a', quote({ price })]] : []))[0]
+  it('compte dans la valeur, jamais dans le gain ; un cadeau à 0 € y compte', () => {
+    expect(pos([lost()], 100)).toMatchObject({ value: 100, gain: 0, gainPct: 0, invested: 0, unknown: 1 })
+    expect(pos([tx({ unitPrice: 0 })], 100)).toMatchObject({ value: 100, gain: 100, unknown: 0 })
+  })
+  it('le prix moyen et le gain portent sur les pièces au prix connu', () => {
+    expect(pos([tx({ unitPrice: 40 }), lost()], 100)).toMatchObject({ qty: 2, value: 200, avgCost: 40, invested: 40, gain: 60, gainPct: 1.5, unknown: 1 })
+  })
+  it('une vente se répartit au prorata, et l’encaissé reste entier', () => {
+    const txs = [tx({ unitPrice: 40 }), lost(), tx({ type: 'sell', unitPrice: 100, date: '2026-11-01' })]
+    expect(pos(txs, 100)).toMatchObject({ qty: 1, unknown: 0.5, invested: 20, avgCost: 40, gain: 30, realized: 30 })
+    expect(balance(txs).all).toMatchObject({ spent: 40, sold: 100, soldUnknown: 50, realized: 30 })
+    const only = [lost(), tx({ type: 'sell', unitPrice: 100, date: '2026-11-01' })]
+    expect(balance(only).all).toMatchObject({ sold: 100, soldUnknown: 100, realized: 0, wins: 0, losses: 0 })
+  })
+  it('n’invente pas de gain sur une période ni dans les alertes « prix moyen »', () => {
+    const txs = [lost({ date: '2026-12-10' })]
+    expect(periodResult(now(txs, { a: 100 }), txs, [], [], '2026-11-25', T)).toEqual({ gain: 0 })
+    const old = [lost()]
+    expect(periodResult(now(old, { a: 130 }), old, [hist({ '2026-11-20': 100 })], snap('2026-11-20'), '2026-11-25', T)).toEqual({ gain: 0 })
+    const rule: AlertRule = { id: 'r', updatedAt: 1, target: 'all', kind: 'rise', threshold: 10, window: 'cost', enabled: true, fired: {} }
+    expect(runDaily({ ...emptyDump(), assets: [asset()], transactions: old, alertRules: [rule] }, [quote()], T, 9).alertEvents).toEqual([])
+  })
+  it('ne change rien quand tous les prix sont connus', () => {
+    const p = pos([tx({ qty: 3, unitPrice: 7, fees: 1 }), tx({ type: 'sell', unitPrice: 20, date: '2026-11-01' })], 15)
+    expect(p.gain).toBeCloseTo(p.value - p.invested, 6)
   })
 })

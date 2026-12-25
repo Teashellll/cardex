@@ -27,14 +27,14 @@ export async function ensureCardAsset(c: CardRef, variant: Variant, grade?: stri
   await put('assets', a)
   return a as Asset
 }
-export interface Purchase { card: CardRef; variant: Variant; qty: number; unitPrice: number; date: string; condition: string; lang: string }
+export interface Purchase { card: CardRef; variant: Variant; qty: number; unitPrice?: number; date: string; condition: string; lang: string }
 /** Enregistre toute une pile d'achats en une seule opération : tout passe, ou rien. */
 export function addPurchases(list: Purchase[]) {
   const assets = new Map<string, Omit<Asset, 'updatedAt'>>()
   const transactions = list.map((p) => {
     const a = cardAsset(p.card, p.variant)
     if (!get('assets', a.id)) assets.set(a.id, a)
-    return { id: uid(), assetId: a.id, type: 'buy' as const, qty: p.qty, unitPrice: p.unitPrice, fees: 0, date: p.date, condition: p.condition, lang: p.lang }
+    return { id: uid(), assetId: a.id, type: 'buy' as const, qty: p.qty, unitPrice: p.unitPrice ?? 0, ...(p.unitPrice == null ? { priceUnknown: true } : {}), fees: 0, date: p.date, condition: p.condition, lang: p.lang }
   })
   return putAll({ assets: [...assets.values()], transactions })
 }
