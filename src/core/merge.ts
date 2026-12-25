@@ -1,44 +1,51 @@
-import { TABLES, type Dump, type PriceHistory, type Rec, type TableName } from './types.ts'
+import { TABLES, VERSION, type Dump, type PriceHistory, type Rec } from './types.ts'
 
 export function emptyDump(): Dump {
-  return { app: 'cardex', version: 1, exportedAt: 0, ...Object.fromEntries(TABLES.map((t) => [t, []])) } as unknown as Dump
+  return { app: 'cardex', version: VERSION, exportedAt: 0, ...Object.fromEntries(TABLES.map((t) => [t, []])) } as unknown as Dump
 }
 
-export function isDump(x: unknown): x is Dump {
-  return !!x && typeof x === 'object' && (x as Dump).app === 'cardex' && TABLES.every((t) => {
-    const l = (x as Dump)[t]
-    return l === undefined || (Array.isArray(l) && l.every((r) => r && typeof r.id === 'string' && typeof r.updatedAt === 'number'))
-  })
-}
+/** Toutes les tables d'un fichier, y compris celles d'une version plus récente que cette app ne connaît pas. */
+const tablesOf = (d: Dump) => Object.keys(d).filter((k) => Array.isArray((d as unknown as Record<string, unknown>)[k]))
+const rows = (d: Dump, t: string) => ((d as unknown as Record<string, Rec[] | undefined>)[t] ?? [])
 
-function mergeRec(table: TableName, a: Rec, b: Rec): Rec {
-  const [old, recent] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a]
-  if (table === 'history' && !recent.deleted) {
-    // L'historique s'additionne : chaque appareil a pu relever des jours différents.
-    return { ...recent, points: { ...(old as PriceHistory).points, ...(recent as PriceHistory).points } } as PriceHistory
+/** Tables saisies par la personne : à date strictement égale, on compare le contenu pour que tous les appareils choisissent la même ligne. */
+const TYPED = new Set(['assets', 'transactions', 'valuations', 'links', 'alertRules', 'wishes', 'prefs'])
+
+/** Fusionne deux versions d'une même ligne. Renvoie `mine` tel quel quand l'autre n'apporte rien. */
+export function mergeRec(table: string, mine: Rec, other: Rec): Rec {
+  let win = other.updatedAt > mine.updatedAt ? other : mine
+  if (mine.updatedAt === other.updatedAt && TYPED.has(table)) {
+    if (!!mine.deleted !== !!other.deleted) win = mine.deleted ? mine : other
+    else if (JSON.stringify(other) > JSON.stringify(mine)) win = other
   }
-  return recent
+  if (table === 'history' && !win.deleted) {
+    // L'historique s'additionne : chaque appareil a pu relever des jours différents.
+    const lose = win === mine ? other : mine
+    const a = (win as PriceHistory).points ?? {}, b = (lose as PriceHistory).points ?? {}
+    if (Object.keys(b).some((d) => !(d in a))) return { ...win, points: { ...b, ...a } } as PriceHistory
+  }
+  return win
 }
 
-/** Fusion ligne à ligne : la version la plus récente gagne, les suppressions sont conservées comme des marqueurs. */
+/** Fusion ligne à ligne : la version la plus récente gagne, les suppressions restent comme marqueurs, l'inconnu est conservé. */
 export function mergeDumps(a: Dump, b: Dump): Dump {
   const out = emptyDump()
-  for (const t of TABLES) {
+  for (const t of new Set([...TABLES, ...tablesOf(a), ...tablesOf(b)])) {
     const m = new Map<string, Rec>()
-    for (const r of [...(a[t] ?? []), ...(b[t] ?? [])] as Rec[]) {
+    for (const r of [...rows(a, t), ...rows(b, t)]) {
       const cur = m.get(r.id)
       m.set(r.id, cur ? mergeRec(t, cur, r) : r)
     }
-    ;(out[t] as Rec[]) = [...m.values()]
+    ;(out as unknown as Record<string, Rec[]>)[t] = [...m.values()]
   }
   return out
 }
 
-/** Empreinte du contenu, sans tenir compte de l'ordre ni de la date d'export. */
+/** Empreinte du contenu, sans tenir compte de l'ordre ni de la date d'export. Sert à éviter un envoi inutile. */
 export function fingerprint(d: Dump): string {
   let h = 0
-  for (const t of TABLES) for (const r of d[t] ?? []) {
-    const s = t + r.id + r.updatedAt + (t === 'history' ? Object.keys((r as PriceHistory).points ?? {}).length : '')
+  for (const t of tablesOf(d)) for (const r of rows(d, t)) {
+    const s = t + r.id + r.updatedAt + (t === 'history' ? Object.keys((r as PriceHistory).points ?? {}).length : TYPED.has(t) ? JSON.stringify(r) : '')
     let x = 5381
     for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0
     h = (h + x) | 0

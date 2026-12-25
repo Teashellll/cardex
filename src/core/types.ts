@@ -31,8 +31,6 @@ export interface Asset extends Rec {
   itemType?: string
   /** Identifiant produit Cardmarket : donne une cote quotidienne au scellé. */
   marketId?: number
-  /** Page Cardmarket exacte, collée par la personne. Prioritaire sur le lien automatique. */
-  marketLink?: string
 }
 
 /** Une ligne d'achat ou de vente. Le stock n'est jamais saisi : il est calculé à partir de ces lignes. */
@@ -128,6 +126,18 @@ export interface Pref extends Rec {
   value: string
 }
 
+/** Prix noté à la main, prioritaire sur la cote automatique. id = asset. */
+export interface Valuation extends Rec {
+  price: number
+  /** Moment du relevé. */
+  at: number
+}
+
+/** Page Cardmarket exacte, collée par la personne. id = asset. */
+export interface MarketLinkRec extends Rec {
+  url: string
+}
+
 /** Liste des tables. Ajouter une table = une ligne ici + une entrée dans TABLES. */
 export interface Tables {
   assets: Asset
@@ -140,9 +150,14 @@ export interface Tables {
   wishes: Wish
   photos: Photo
   prefs: Pref
+  valuations: Valuation
+  links: MarketLinkRec
 }
 export type TableName = keyof Tables
-export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos', 'prefs']
+export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos', 'prefs', 'valuations', 'links']
+
+/** Format des données. L'augmenter impose une conversion dans core/schema.ts ; une app plus ancienne refusera alors d'écrire. */
+export const VERSION = 2
 
 /** Contenu complet : format des sauvegardes et du fichier de synchronisation. */
-export type Dump = { app: 'cardex'; version: 1; exportedAt: number } & { [K in TableName]: Tables[K][] }
+export type Dump = { app: 'cardex'; version: number; exportedAt: number } & { [K in TableName]: Tables[K][] }

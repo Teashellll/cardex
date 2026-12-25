@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { useRecord } from '../data/db.ts'
 import { setManualPrice } from '../data/actions.ts'
 import { daysBetween, today } from '../core/dates.ts'
 import { money, parseAmount } from '../core/format.ts'
 import { Button, MoneyInput, openSheet, toast } from '../ui/kit.tsx'
 import { Check } from '../ui/icons.ts'
 import { CardImage } from '../ui/CardImage.tsx'
-import { usePositions } from './hooks.ts'
+import { usePositions, useQuote } from './hooks.ts'
 import { assetSubtitle } from './labels.ts'
 import { MarketLink } from './MarketLink.tsx'
 import type { Asset, Quote } from '../core/types.ts'
@@ -16,7 +15,7 @@ const age = (q?: Quote) => (q?.source === 'manual' ? daysBetween(today(new Date(
 
 /** Une fiche : lien vers la page filtrée, et le prix à recopier juste en dessous. */
 export function PriceRow({ asset, onSaved }: { asset: Asset; onSaved?: () => void }) {
-  const quote = useRecord('quotes', asset.id), [v, setV] = useState('')
+  const quote = useQuote(asset.id), [v, setV] = useState('')
   const n = parseAmount(v), days = age(quote)
   return <div className="pricerow">
     <CardImage card={asset} />

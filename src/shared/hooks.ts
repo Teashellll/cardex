@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useTable } from '../data/db.ts'
+import { useRecord, useTable } from '../data/db.ts'
+import { effectiveQuote, effectiveQuotes } from '../core/valuation.ts'
 import { buildPositions, totals } from '../core/portfolio.ts'
 
 /** Stock calculé en direct à partir des mouvements et des cotes. */
 export function usePositions() {
-  const assets = useTable('assets'), txs = useTable('transactions'), quotes = useTable('quotes')
+  const assets = useTable('assets'), txs = useTable('transactions'), quotes = useTable('quotes'), noted = useTable('valuations')
   return useMemo(() => {
-    const all = buildPositions(assets, txs, new Map(quotes.map((q) => [q.id, q])))
+    const all = buildPositions(assets, txs, effectiveQuotes(quotes, noted))
     return { all, held: all.filter((p) => p.qty > 0), totals: totals(all) }
-  }, [assets, txs, quotes])
+  }, [assets, txs, quotes, noted])
 }
+
+/** Prix retenu d'une fiche : noté à la main, sinon automatique. */
+export const useQuote = (id: string) => effectiveQuote(useRecord('quotes', id), useRecord('valuations', id))
 
 /** Quantité possédée par carte du catalogue, toutes versions confondues. */
 export function useOwned() {

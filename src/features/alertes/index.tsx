@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FeatureModule } from '../../app/module.ts'
-import { get, put, remove, uid, useTable } from '../../data/db.ts'
-import { ensureCardAsset, onAlerts, refreshQuotes } from '../../data/actions.ts'
+import { put, remove, uid, useTable } from '../../data/db.ts'
+import { ensureCardAsset, onAlerts, quoteOf, refreshQuotes } from '../../data/actions.ts'
 import { getCard, variantsOf } from '../../data/catalog/index.ts'
 import { setSettings, settings, useSettings } from '../../data/settings.ts'
 import { DEMO } from '../../data/env.ts'
@@ -25,7 +25,7 @@ function RuleForm({ target, rule }: { target?: Asset; rule?: AlertRule }) {
   const [v, setV] = useState(rule ? String(rule.threshold).replace('.', ',') : '20'), [min, setMin] = useState(String(rule?.minPrice ?? 5))
   const [pick, setPick] = useState(false)
   const price = kind === 'above' || kind === 'below', n = parseAmount(v)
-  const asset = assets.find((a) => a.id === who), quote = who !== 'all' ? get('quotes', who) : undefined
+  const asset = assets.find((a) => a.id === who), quote = who !== 'all' ? quoteOf(who) : undefined
   const choices = useMemo(() => {
     const l = [...held].sort((a, b) => b.value - a.value).map((p) => p.asset)
     return asset && !l.includes(asset) ? [asset, ...l] : l

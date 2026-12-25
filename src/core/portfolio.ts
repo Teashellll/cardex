@@ -15,6 +15,8 @@ export interface Position {
   firstDate: ISODate
   lastDate: ISODate
   quoted: boolean
+  /** Exemplaires vendus sans achat correspondant à cette date. */
+  missing: number
 }
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6
@@ -41,6 +43,20 @@ export function replay(txs: Transaction[], until?: ISODate) {
   return { qty, cost: round(qty ? cost : 0), realized: round(realized) }
 }
 
+/**
+ * Ventes impossibles : quantité vendue au-delà du stock présent à cette date. Elles ne sont pas comptées dans les gains,
+ * il faut donc les empêcher à la saisie et les signaler si elles arrivent par la fusion de deux appareils.
+ */
+export function shortfall(txs: Transaction[]): { missing: number; date?: ISODate } {
+  let qty = 0, missing = 0, date: ISODate | undefined
+  if (txs.some((t) => t.type === 'sell')) for (const t of [...txs].sort(byDate)) {
+    if (t.type === 'buy') { qty += t.qty; continue }
+    if (t.qty > qty) { missing += t.qty - qty; date ??= t.date }
+    qty = Math.max(0, qty - t.qty)
+  }
+  return { missing, date }
+}
+
 export function groupByAsset(txs: Transaction[]) {
   const m = new Map<string, Transaction[]>()
   for (const t of txs) (m.get(t.assetId) ?? m.set(t.assetId, []).get(t.assetId)!).push(t)
@@ -59,7 +75,7 @@ export function buildPositions(assets: Asset[], txs: Transaction[], quotes: Map<
     return [{
       asset, qty, invested: cost, avgCost: qty ? round(cost / qty) : 0, quote, value, realized,
       gain: round(value - cost), gainPct: cost ? (value - cost) / cost : 0,
-      firstDate: dates[0], lastDate: dates[dates.length - 1], quoted: !!quote,
+      firstDate: dates[0], lastDate: dates[dates.length - 1], quoted: !!quote, missing: shortfall(list).missing,
     }]
   })
 }

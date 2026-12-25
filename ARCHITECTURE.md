@@ -12,7 +12,7 @@ src/
   data/       stockage local, catalogue, actions, synchronisation, réglages
   core/       calculs purs et testés : prix moyen, cotes, alertes, fusion, lecture de scan
 tools/        veilleur quotidien, cotes et photos du scellé, mise à jour du catalogue
-tests/        vérification du core et du veilleur
+tests/        core, stockage, synchronisation et veilleur ; `fiabilite` et `stockage` rejouent les pertes trouvées à l'audit
 ```
 
 ## Trois décisions qui tiennent l'ensemble
@@ -20,6 +20,19 @@ tests/        vérification du core et du veilleur
 1. **Le stock n'est jamais stocké, il est calculé.** On enregistre des achats et des ventes ; quantité, prix moyen, investi et plus-value en découlent (`core/portfolio.ts`). Corriger un achat corrige tout.
 2. **Le cycle de cote est une fonction sans effet de bord** (`core/daily.ts`). L'app et le veilleur l'appellent tous les deux : ils ne peuvent pas diverger.
 3. **Chaque ligne porte `updatedAt` et `deleted`.** La fusion entre appareils (`core/merge.ts`) vaut donc pour toute table, y compris les futures.
+
+## Protection des données
+
+- **Saisi et automatique ne partagent jamais une ligne.** Les prix notés (`valuations`) et les liens (`links`) ont leurs tables ; `core/valuation.ts` choisit le prix à afficher. Une actualisation ne peut pas effacer une saisie.
+- **`absorb` compare avec l'état présent, sans attente au milieu.** Une modification faite pendant une synchronisation est gardée.
+- **Restaurer n'est pas fusionner.** `core/restore.ts` redate les lignes de la sauvegarde ; sinon une suppression, plus récente, l'emporterait.
+- **Copies automatiques** (magasin `backups`) : une par jour sur 7 jours, plus une avant chaque conversion, import ou restauration.
+- **Fichier partagé `cardex-v2.json`.** L'ancien `cardex.json` est lu, jamais écrit : il reste l'état d'avant la version 2. Un fichier d'un format plus récent est refusé en lecture comme en écriture.
+- **Ventes impossibles** : `shortfall` (`core/portfolio.ts`) les refuse à la saisie et les signale si deux appareils en créent une en fusionnant.
+
+### Revenir à la version d'avant (format 1)
+
+Annuler le commit de `main` ne suffit pas : l'ancien code ne sait pas ouvrir la base version 4 de l'appareil. Il faut, sur chaque appareil, effacer les données du site puis reconfigurer la synchronisation : l'ancien code repart alors de `cardex.json`, resté dans l'état d'avant le passage. Ce qui a été saisi depuis n'y est pas, donc télécharger d'abord une sauvegarde.
 
 ## Ajouter une fonctionnalité
 
@@ -48,7 +61,8 @@ Supprimer le dossier retire la fonctionnalité partout.
 | Besoin | Où |
 | --- | --- |
 | Nouveau style | `src/themes/<nom>/index.ts` et `style.css` : recopier les jetons d'un style existant |
-| Nouvelle donnée enregistrée | une interface et une ligne dans `TABLES` (`core/types.ts`), puis augmenter la version dans `data/db.ts` |
+| Nouvelle donnée enregistrée | une interface et une ligne dans `TABLES` (`core/types.ts`), puis augmenter `DB_VERSION` dans `data/db.ts` |
+| Changer la forme d'une donnée existante | augmenter `VERSION` (`core/types.ts`) et écrire la conversion dans `migrate` (`core/schema.ts`), avec son test |
 | Nouvelle source de cote | `pickQuote` et `fetchQuotes` dans `core` ; prix par langue dans `core/langprice.ts` |
 | Réglage commun à tous les appareils | une ligne dans la table `prefs`, comme `basis` |
 | Autre source de photos d'items | `tools/build-photos.ts` et `rankProducts` dans `core/items.ts` |

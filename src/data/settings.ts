@@ -12,9 +12,11 @@ export interface Settings {
   syncRepo: string
   syncToken: string
   lastSync: number
+  /** Des changements de cet appareil ne sont pas encore partis. */
+  dirty: boolean
   lastRefresh: number
 }
-const DEFAULTS: Settings = { style: 'recre', mode: 'auto', langKey: '', view: 'list', notifications: false, syncRepo: '', syncToken: '', lastSync: 0, lastRefresh: 0 }
+const DEFAULTS: Settings = { style: 'recre', mode: 'auto', langKey: '', view: 'list', notifications: false, syncRepo: '', syncToken: '', lastSync: 0, dirty: false, lastRefresh: 0 }
 const KEY = DEMO ? 'cardex-demo-settings' : 'cardex-settings'
 
 let state: Settings = DEFAULTS

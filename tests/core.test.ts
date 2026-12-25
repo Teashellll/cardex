@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildPositions, investedSeries, replay, totals } from '../src/core/portfolio'
 import { compactPoints, pickQuote, referencePrice } from '../src/core/quotes'
 import { evaluateAlerts, type AlertContext } from '../src/core/alerts'
-import { emptyDump, fingerprint, isDump, mergeDumps } from '../src/core/merge'
+import { emptyDump, fingerprint, mergeDumps } from '../src/core/merge'
+import { readDump } from '../src/core/schema'
 import { nameScore, normLocalId, parseCollectorNumber } from '../src/core/scan'
 import { addDays } from '../src/core/dates'
 import { parseAmount } from '../src/core/format'
@@ -94,7 +95,7 @@ describe('synchronisation', () => {
     const a = d([tx({ id: 'x', updatedAt: 1 })]), b = d([tx({ id: 'x', updatedAt: 3 }), tx({ id: 'w' })])
     expect(fingerprint(mergeDumps(a, b))).toBe(fingerprint(mergeDumps(b, a)))
   })
-  it('refuse un fichier étranger', () => expect(isDump({ transactions: [] })).toBe(false))
+  it('refuse un fichier étranger', () => expect(() => readDump({ transactions: [] })).toThrow('sauvegarde'))
 })
 
 describe('scan', () => {

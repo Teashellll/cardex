@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { ConflictError, githubStore } from '../src/data/sync/github.ts'
 import { assetsToQuote, runDaily } from '../src/core/daily.ts'
 import { fetchCard, fetchQuotes, fetchUsdToEur, type RawCard, type SealedFile } from '../src/core/tcgdex.ts'
-import { mergeDumps } from '../src/core/merge.ts'
+import { emptyDump, mergeDumps } from '../src/core/merge.ts'
 import type { AlertEvent, Dump } from '../src/core/types.ts'
 import { assetLang, fetchLangPrices } from '../src/core/langprice.ts'
 import { isBasis, type PriceBasis } from '../src/core/quotes.ts'
@@ -32,7 +32,7 @@ export async function watch(o: WatchOptions) {
   const day = runDaily(data, r.quotes, now, at)
   // Une alerte déjà enregistrée aujourd'hui par le téléphone n'est pas renvoyée.
   const known = new Set(data.alertEvents.map((e) => e.id)), fresh = day.alertEvents.filter((e) => !known.has(e.id))
-  const patch: Dump = { app: 'cardex', version: 1, exportedAt: at, assets: [], transactions: [], wishes: [], photos: [], prefs: [], ...day, alertEvents: fresh }
+  const patch: Dump = { ...emptyDump(), exportedAt: at, ...day, alertEvents: fresh }
   for (let i = 0; ; i++) {
     try { await store.push(mergeDumps(data, patch), rev); break } catch (e) {
       if (!(e instanceof ConflictError) || i >= 3) throw e

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FeatureModule } from '../../app/module.ts'
 import { getCard, getSeries, matchScan, variantsOf, type CardRef, type Hit } from '../../data/catalog/index.ts'
-import { ensureCardAsset, refreshQuotes, saveTransaction } from '../../data/actions.ts'
+import { addPurchases, refreshQuotes } from '../../data/actions.ts'
 import { DEMO } from '../../data/env.ts'
 import { today } from '../../core/dates.ts'
 import { parseAmount, plural } from '../../core/format.ts'
@@ -119,12 +119,12 @@ function Page() {
   const saveAll = async () => {
     const bad = rows.find((r) => r.price && parseAmount(r.price) == null)
     if (bad) return toast('Un des prix n’est pas valide.')
-    for (const r of rows) {
-      const a = await ensureCardAsset(r.hits[r.pick].card, r.variant ?? 'normal')
-      await saveTransaction({ assetId: a.id, type: 'buy', qty: r.qty, unitPrice: parseAmount(r.price) ?? 0, fees: 0, date: today(), condition: 'NM', lang: 'FR' })
-    }
-    toast(`${plural(rows.length, 'carte ajoutée', 'cartes ajoutées')} au stock.`)
-    setRows(() => []); lastCard.current = ''
+    const list = saved
+    if (!list.length) return
+    // La pile est vidée avant l'écriture : un second appui ne trouve plus rien à ajouter.
+    setRows(() => []); saved = []; lastCard.current = ''
+    await addPurchases(list.map((r) => ({ card: r.hits[r.pick].card, variant: r.variant ?? 'normal', qty: r.qty, unitPrice: parseAmount(r.price) ?? 0, date: today(), condition: 'NM', lang: 'FR' })))
+    toast(`${plural(list.length, 'carte ajoutée', 'cartes ajoutées')} au stock.`)
     void refreshQuotes()
   }
   const noPrice = rows.filter((r) => !r.price).length

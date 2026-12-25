@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { get, useRecord, useTable } from '../data/db.ts'
-import { clearManualPrice, deleteTransaction, saveTransaction } from '../data/actions.ts'
+import { clearManualPrice, deleteTransaction, deletionRefusal, saveTransaction } from '../data/actions.ts'
 import { assetPanels } from '../app/registry.ts'
 import { Button, Delta, openSheet, Section, toast, closeSheet } from '../ui/kit.tsx'
 import { ImageIcon, Pencil, Plus, Trash2 } from '../ui/icons.ts'
@@ -9,7 +9,7 @@ import { LineChart } from '../ui/LineChart.tsx'
 import { PriceRow } from './PriceRound.tsx'
 import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
-import { usePositions } from './hooks.ts'
+import { usePositions, useQuote } from './hooks.ts'
 import { MarketLink } from './MarketLink.tsx'
 import { assetSubtitle, langName, SOURCES } from './labels.ts'
 import { today } from '../core/dates.ts'
@@ -26,13 +26,13 @@ const openTx = (asset: Asset, o: { type?: 'buy' | 'sell'; edit?: Transaction; pr
     <TransactionForm kind={asset.kind} asset={asset} resolve={async () => asset} type={o.edit?.type ?? o.type} edit={o.edit} price={o.price} />)
 
 function AssetSheet({ id }: { id: string }) {
-  const asset = useRecord('assets', id), quote = useRecord('quotes', id), history = useRecord('history', id)
+  const asset = useRecord('assets', id), quote = useQuote(id), history = useRecord('history', id)
   const txs = useTable('transactions').filter((t) => t.assetId === id).sort(byDate).reverse()
   const pos = usePositions().all.find((p) => p.asset.id === id)
   const points = useMemo(() => Object.entries(history?.points ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value })), [history])
   if (!asset) return <p>Cette fiche a été supprimée.</p>
   const auto = !asset.grade && (asset.cardId || asset.marketId)
-  const del = async (t: Transaction) => { await deleteTransaction(t.id); toast('Mouvement supprimé.', { label: 'Annuler', run: () => void saveTransaction(t) }) }
+  const del = async (t: Transaction) => { const no = deletionRefusal(t); if (no) return toast(`Suppression impossible. ${no}`); await deleteTransaction(t.id); toast('Mouvement supprimé.', { label: 'Annuler', run: () => void saveTransaction(t) }) }
   return <div className="cardsheet">
     <div className="cs-art stack"><CardImage card={asset} quality="high" /><Button icon={ImageIcon} onClick={() => openPhoto(asset)}>Changer la photo</Button></div>
     <div className="stack">
@@ -43,6 +43,7 @@ function AssetSheet({ id }: { id: string }) {
       {quote?.avg7 != null && <dl className="facts"><div><dt>Toutes langues, 7 j</dt><dd>{money(quote.avg7)}</dd></div><div><dt>Toutes langues, 30 j</dt><dd>{money(quote.avg30)}</dd></div></dl>}
       {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty ? money(pos.avgCost) : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur</dt><dd>{money(pos.value)}</dd></div></dl>}
       {pos && pos.realized !== 0 && <p className="muted">Déjà gagné sur tes ventes : {signedMoney(pos.realized)}</p>}
+      {pos && pos.missing > 0 && <p className="warn" role="alert">Une vente dépasse le stock présent à sa date ({pos.missing} en trop). Corrige les dates ou les quantités ci-dessous : cette vente n’est pas comptée dans tes gains.</p>}
       <div className="row wrap">
         <Button kind="primary" icon={Plus} onClick={() => openTx(asset, { type: 'buy', price: quote?.price })}>{pos?.qty ? 'Racheter' : 'Acheter'}</Button>
         {pos && pos.qty > 0 && <Button onClick={() => openTx(asset, { type: 'sell', price: quote?.price })}>Vendre</Button>}

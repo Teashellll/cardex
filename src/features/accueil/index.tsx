@@ -9,6 +9,7 @@ import { openAdd } from '../../shared/AddSheet.tsx'
 import { openAsset } from '../../shared/AssetSheet.tsx'
 import { assetSubtitle } from '../../shared/labels.ts'
 import { CardImage } from '../../ui/CardImage.tsx'
+import { ErrorBoundary } from '../../ui/ErrorBoundary.tsx'
 import { LineChart } from '../../ui/LineChart.tsx'
 import { Button, Delta, Empty, Section, Segmented, toast } from '../../ui/kit.tsx'
 import { Boxes, House, Plus, RefreshCw, ScanLine } from '../../ui/icons.ts'
@@ -100,7 +101,7 @@ function Page() {
     <p>Ajoute une première carte avec son prix d’achat : la valeur, le prix moyen et les graphiques se calculent tout seuls.</p>
     <div className="row wrap center"><Button kind="primary" icon={Plus} onClick={() => openAdd()}>Ajouter un achat</Button><Button icon={ScanLine} onClick={() => go('scanner')}>Scanner une carte</Button></div>
   </Empty></div>
-  return <><Hero /><div className="page board">{widgets().map((w) => <w.Component key={w.id} />)}</div></>
+  return <><Hero /><div className="page board">{widgets().map((w) => <ErrorBoundary key={w.id} what="Ce bloc"><w.Component /></ErrorBoundary>)}</div></>
 }
 
 export default {

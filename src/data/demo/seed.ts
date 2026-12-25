@@ -5,7 +5,7 @@ import { demoBase, demoCard, demoSealed, demoWalk } from './prices.ts'
 import { addDays, today } from '../../core/dates.ts'
 import { buildPositions, totals } from '../../core/portfolio.ts'
 import { pickQuote } from '../../core/quotes.ts'
-import type { AlertRule, Asset, PriceHistory, Quote, Snapshot, Transaction, Variant } from '../../core/types.ts'
+import type { AlertRule, Asset, PriceHistory, Quote, Snapshot, Transaction, Variant, Wish } from '../../core/types.ts'
 
 /** Remplit la démonstration avec un stock fictif réparti sur dix mois. */
 export async function seedDemo() {
@@ -52,8 +52,8 @@ export async function seedDemo() {
   }
   const rule = (id: string, p: Partial<AlertRule>): AlertRule => ({ id, ...rec, target: 'all', kind: 'move', threshold: 5, window: 7, minPrice: 5, enabled: true, fired: {}, ...p })
   const zard = assets.find((a) => a.cardId === 'sv03.5-199')!, zq = quotes.find((q) => q.id === zard.id)!
-  await putRaw('assets', assets); await putRaw('transactions', txs); await putRaw('quotes', quotes); await putRaw('history', history); await putRaw('snapshots', snapshots)
-  await putRaw('alertRules', [rule('demo-all', {}), rule('demo-zard', { target: zard.id, kind: 'above', threshold: Math.ceil(zq.price * 1.15 / 5) * 5 })])
+  await putRaw({ assets, transactions: txs, quotes, history, snapshots })
+  await putRaw({ alertRules: [rule('demo-all', {}), rule('demo-zard', { target: zard.id, kind: 'above', threshold: Math.ceil(zq.price * 1.15 / 5) * 5 })] })
   const wish = await getCardRef('sv03.5-201')
-  if (wish) await putRaw('wishes', [{ id: wish.id, ...rec, name: wish.name, setName: wish.set.name }])
+  if (wish) await putRaw({ wishes: [{ id: wish.id, ...rec, name: wish.name, setName: wish.set.name } as Wish] })
 }

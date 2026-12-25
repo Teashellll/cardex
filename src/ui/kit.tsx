@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { TrendingDown, TrendingUp, X, type LucideIcon } from './icons.ts'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { parseAmount, percent, signedMoney } from '../core/format.ts'
 
 /** Briques d'interface. Aucune couleur ici : tout vient des jetons du style actif. */
@@ -59,7 +60,7 @@ let toasts: ToastEntry[] = []
 export function toast(text: string, action?: ToastEntry['action']) {
   const key = ++seq
   toasts = [{ key, text, action }]; emit()
-  setTimeout(() => { toasts = toasts.filter((t) => t.key !== key); emit() }, action ? 5000 : 3000)
+  setTimeout(() => { toasts = toasts.filter((t) => t.key !== key); emit() }, Math.max(action ? 5000 : 3000, text.length * 60))
 }
 /** Confirmation intégrée : les dialogues natifs sont bloqués dans certains contextes. */
 export function confirmSheet(title: string, text: string, label: string, run: () => void) {
@@ -82,7 +83,7 @@ function SheetView({ s, top }: { s: SheetEntry; top: boolean }) {
   return <div className="veil" onMouseDown={(e) => e.target === e.currentTarget && closeSheet()}>
     <div className={cx('sheet', s.wide && 'wide')} role="dialog" aria-modal={top} aria-labelledby={id} tabIndex={-1} ref={ref} onKeyDown={trap}>
       <header><h2 id={id}>{s.title}</h2><Button kind="ghost" icon={X} aria-label="Fermer" onClick={closeSheet} /></header>
-      <div className="sheet-body">{s.body}</div>
+      <div className="sheet-body"><ErrorBoundary what="Cette fiche">{s.body}</ErrorBoundary></div>
     </div>
   </div>
 }

@@ -42,6 +42,7 @@ function Page() {
       <Button icon={view === 'list' ? LayoutGrid : List} aria-label={view === 'list' ? 'Afficher en images' : 'Afficher en liste'} onClick={() => setSettings({ view: view === 'list' ? 'grid' : 'list' })} />
     </div>
     <p className="summary">{plural(rows.length, 'fiche')}{kind !== 'sold' && <>, {money(value)} <Delta amount={gain} /></>}</p>
+    {all.some((p) => p.missing > 0) && <p className="warn" role="alert">À vérifier : {all.filter((p) => p.missing > 0).map((p) => p.asset.name).join(', ')}. Une vente dépasse le stock présent à sa date.</p>}
     {!rows.length && <p className="muted">Rien ne correspond à ce filtre.</p>}
     {view === 'grid'
       ? <div className="cards big">{rows.slice(0, limit).map((p) => <button type="button" className="cardcell" key={p.asset.id} onClick={() => openAsset(p.asset.id)}><span className="art"><CardImage card={p.asset} />{p.qty > 1 && <b className="qty">×{p.qty}</b>}</span><b>{p.asset.name}</b><small>{assetSubtitle(p.asset)}</small><span className="row between"><span className="num">{money(p.value)}</span>{p.quoted && (p.invested ? <Delta ratio={p.gainPct} size={13} /> : <Delta amount={p.gain} size={13} />)}</span></button>)}</div>

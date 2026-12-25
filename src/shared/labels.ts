@@ -36,8 +36,8 @@ export function cleanMarketLink(text: string): string | undefined {
  *  Les filtres déjà présents dans un lien collé sont respectés. */
 export function marketUrl(a: { name: string; kind?: string; marketId?: number; marketLink?: string }, o: { productId?: number; lang?: string; condition?: string } = {}) {
   const id = o.productId ?? a.marketId
-  if (!a.marketLink && !id) return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
-  const u = new URL(a.marketLink ?? `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${id}`)
+  if (!(a.marketLink && cleanMarketLink(a.marketLink)) && !id) return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(a.name)}`
+  const u = new URL((a.marketLink && cleanMarketLink(a.marketLink)) || `https://www.cardmarket.com/fr/Pokemon/Products?idProduct=${id}`)
   const add = (k: string, v?: number) => { if (v && !u.searchParams.has(k)) u.searchParams.set(k, String(v)) }
   add('sellerCountry', CM_FRANCE)
   add('language', CM_LANG[o.lang ?? ''])
