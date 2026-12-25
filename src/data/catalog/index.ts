@@ -3,7 +3,7 @@ import { DEMO } from '../env.ts'
 import { fetchCard, getJson, TCGDEX, type RawCard, type SealedFile } from '../../core/tcgdex.ts'
 import { normalize } from '../../core/format.ts'
 import { findSet, type PhotoRow } from '../../core/items.ts'
-import { nameScore, normLocalId, type ScanRead } from '../../core/scan.ts'
+import { judge, nameScore, normLocalId, oneDigitOff, type ScanRead, type Verdict } from '../../core/scan.ts'
 import type { Variant } from '../../core/types.ts'
 
 /** Catalogue : une copie complète est embarquée (ouverture immédiate, scan hors ligne),
@@ -68,7 +68,7 @@ export interface Hit { card: CardRef; score: number }
 /** Recherche « dracaufeu », « dracaufeu 151 » ou « 199/165 ». */
 export async function searchCards(query: string, limit = 60): Promise<CardRef[]> {
   const num = query.match(/^\s*([a-z]*\d+)\s*\/\s*([a-z]*\d+)\s*$/i)
-  if (num) return (await matchScan({ number: num[1], total: num[2] }, '')).map((h) => h.card).slice(0, limit)
+  if (num) return (await cardsNumbered({ number: num[1], total: num[2] })).sort((a, b) => b.set.date.localeCompare(a.set.date)).slice(0, limit)
   const words = normalize(query).split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const hits: Hit[] = []
@@ -89,29 +89,46 @@ export async function searchCards(query: string, limit = 60): Promise<CardRef[]>
   return hits.sort((a, b) => b.score - a.score || b.card.set.date.localeCompare(a.card.set.date)).slice(0, limit).map((h) => h.card)
 }
 
-/** Cartes compatibles avec ce que le scanner a lu, la plus probable en premier. */
-export async function matchScan(read: ScanRead | undefined, nameText: string): Promise<Hit[]> {
+/** Totaux imprimés existants (« /165 ») : écarte les lectures impossibles. */
+export async function knownTotal() {
+  const totals = new Set((await getSeries()).flatMap((s) => s.sets).map((s) => String(s.official)))
+  return (total: string) => totals.has(total)
+}
+
+/** Cartes portant ce numéro. */
+export async function cardsNumbered(read: ScanRead): Promise<CardRef[]> {
   const sets = (await getSeries()).flatMap((s) => s.sets)
-  let pool: CardRef[] = []
-  if (read?.number && read.total) {
-    const n = normLocalId(read.number), total = normLocalId(read.total)
-    const prefix = total.match(/^[A-Z]+/)?.[0]
-    pool = sets.filter((s) => (prefix ? s.cards.some((c) => normLocalId(c.localId) === total) : s.official === Number(total)))
+  if (read.number && read.total) {
+    const n = normLocalId(read.number), total = normLocalId(read.total), prefix = total.match(/^[A-Z]+/)?.[0]
+    return sets.filter((s) => (prefix ? s.cards.some((c) => normLocalId(c.localId) === total) : s.official === Number(total)))
       .flatMap((s) => s.cards.filter((c) => normLocalId(c.localId) === n))
-  } else if (read?.promo) {
-    const p = normLocalId(read.promo), bare = p.replace(/^[A-Z]+/, '')
-    pool = sets.filter((s) => /promo/i.test(s.name)).flatMap((s) => s.cards.filter((c) => normLocalId(c.localId) === p || (s.id.toUpperCase().startsWith(read.promo!.match(/^[A-Z]+/)![0]) && normLocalId(c.localId) === normLocalId(bare))))
   }
-  if (pool.length) return pool.map((card) => ({ card, score: 0.5 + (nameText ? nameScore(nameText, card.name) / 2 : 0) })).sort((a, b) => b.score - a.score || b.card.set.date.localeCompare(a.card.set.date))
-  if (!nameText.trim()) return []
-  // Numéro illisible : on se rabat sur le nom, avec un seuil strict.
-  const scores = new Map<string, number>()
-  const hits = sets.flatMap((s) => s.cards).map((card) => {
+  if (!read.promo) return []
+  const p = normLocalId(read.promo), bare = p.replace(/^[A-Z]+/, ''), letters = read.promo.match(/^[A-Z]+/)?.[0]
+  // Promos récentes : le numéro est seul, l'extension est écrite à part (SVP, MEP).
+  if (!letters) return sets.filter((s) => s.id === 'svp' || s.id === 'mep').flatMap((s) => s.cards.filter((c) => normLocalId(c.localId) === p))
+  return sets.filter((s) => /promo/i.test(s.name)).flatMap((s) => s.cards.filter((c) => normLocalId(c.localId) === p || (s.id.toUpperCase().startsWith(letters) && normLocalId(c.localId) === normLocalId(bare))))
+}
+
+const newest = (a: Hit, b: Hit) => b.score - a.score || b.card.set.date.localeCompare(a.card.set.date)
+
+/** Prépare l'identification d'une lecture : la fonction rendue juge les noms lus, sans refaire la recherche. */
+export async function candidatesFor(read: ScanRead): Promise<(texts: string[]) => Verdict<CardRef>> {
+  const exact = (await cardsNumbered(read)).sort((a, b) => b.set.date.localeCompare(a.set.date)), ids = new Set(exact.map((c) => c.id))
+  const near = read.number && /^\d+$/.test(read.total ?? '') ? (await getSeries()).flatMap((s) => s.sets).filter((s) => s.official === Number(read.total)).flatMap((s) => s.cards.filter((c) => !ids.has(c.id) && oneDigitOff(c.localId, read.number!))) : []
+  const list = [...exact.map((card) => ({ card, name: card.name })), ...near.map((card) => ({ card, name: card.name, near: true }))]
+  return (texts) => judge(read, list, texts)
+}
+
+/** Numéro illisible : on se rabat sur le nom, avec un seuil strict. Toujours à vérifier. */
+export async function matchByName(texts: string[]): Promise<Hit[]> {
+  const text = texts.filter((t) => t.trim()), scores = new Map<string, number>()
+  if (!text.length) return []
+  return (await getSeries()).flatMap((s) => s.sets).flatMap((s) => s.cards).map((card) => {
     let v = scores.get(card.name)
-    if (v == null) scores.set(card.name, (v = nameScore(nameText, card.name)))
-    return { card, score: v / 2 }
-  }).filter((h) => h.score > 0.38)
-  return hits.sort((a, b) => b.score - a.score || b.card.set.date.localeCompare(a.card.set.date)).slice(0, 24)
+    if (v == null) scores.set(card.name, (v = Math.max(...text.map((t) => nameScore(t, card.name)))))
+    return { card, score: v }
+  }).filter((h) => h.score > 0.76).sort(newest).slice(0, 24)
 }
 
 /** Adresses d'illustration à essayer dans l'ordre : française, puis anglaise. */

@@ -21,6 +21,14 @@ tests/        core, stockage, synchronisation et veilleur ; `fiabilite` et `stoc
 2. **Le cycle de cote est une fonction sans effet de bord** (`core/daily.ts`). L'app et le veilleur l'appellent tous les deux : ils ne peuvent pas diverger.
 3. **Chaque ligne porte `updatedAt` et `deleted`.** La fusion entre appareils (`core/merge.ts`) vaut donc pour toute table, y compris les futures.
 
+## Le scanner
+
+1. `core/print.ts` isole les caractères du décor : sur les cartes illustrées, le numéro est noir cerclé de blanc. Trois encres sont essayées (`halo`, `dark`, `light`) à plusieurs seuils.
+2. `Ballot` (`core/scan.ts`) fait voter les lectures : il en faut deux identiques, avec un total qui existe dans le catalogue.
+3. `judge` croise le numéro et le nom, et dit si la carte est sûre ou « à vérifier ». Une carte à vérifier n'entre pas dans le stock sans confirmation.
+
+Mesure du 26 décembre 2026, sur 360 images de cartes réelles rendues penchées, floues et décalées : 292 identifiées d'office, aucune à tort. AR 55/58, ex 53/58. Avant de changer un seuil, refaire cette mesure sur des cartes tirées au hasard.
+
 ## Protection des données
 
 - **Saisi et automatique ne partagent jamais une ligne.** Les prix notés (`valuations`) et les liens (`links`) ont leurs tables ; `core/valuation.ts` choisit le prix à afficher. Une actualisation ne peut pas effacer une saisie.
