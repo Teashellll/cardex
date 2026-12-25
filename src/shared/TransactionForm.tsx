@@ -5,7 +5,7 @@ import { today } from '../core/dates.ts'
 import { money, parseAmount } from '../core/format.ts'
 import { movementRefusal, refreshQuotes, saveTransaction, setMarketLink } from '../data/actions.ts'
 import { all, get } from '../data/db.ts'
-import { replay } from '../core/portfolio.ts'
+import { lotUnit, replay } from '../core/portfolio.ts'
 import type { Asset, Transaction } from '../core/types.ts'
 
 type Resolve = () => Promise<Asset>
@@ -13,9 +13,11 @@ type Resolve = () => Promise<Asset>
 /** Saisie d'un achat ou d'une vente. `resolve` crée la fiche au moment d'enregistrer, pas avant. */
 export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', price, onSaved }: { kind: 'card' | 'item'; resolve: Resolve; asset?: Asset; edit?: Transaction; type?: 'buy' | 'sell'; price?: number; onSaved?: () => void }) {
   const last = all('transactions').filter((t) => t.type === 'buy').sort((a, b) => b.updatedAt - a.updatedAt)[0]
-  const [mode, setMode] = useState<'unit' | 'total'>('unit')
+  // Un lot se modifie par son prix total : c'est ce qui a été payé, l'unité n'en est que la division.
+  const lot = !!edit && edit.qty > 1 && Math.abs(edit.unitPrice * 100 - Math.round(edit.unitPrice * 100)) > 1e-6
+  const [mode, setMode] = useState<'unit' | 'total'>(lot ? 'total' : 'unit')
   const [f, set] = useState({
-    qty: String(edit?.qty ?? 1), price: edit ? String(edit.unitPrice).replace('.', ',') : '', fees: edit?.fees ? String(edit.fees).replace('.', ',') : '',
+    qty: String(edit?.qty ?? 1), price: edit ? String(lot ? Math.round(edit.unitPrice * edit.qty * 100) / 100 : edit.unitPrice).replace('.', ',') : '', fees: edit?.fees ? String(edit.fees).replace('.', ',') : '',
     date: edit?.date ?? today(), condition: edit?.condition ?? last?.condition ?? 'NM', lang: edit?.lang ?? last?.lang ?? 'FR', note: edit?.note ?? '',
   })
   const sending = useRef(false), [link, setLink] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -24,7 +26,7 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
 
   const owned = asset ? replay(all('transactions').filter((t) => t.assetId === asset.id && t.id !== edit?.id)).qty : 0
   const qty = Number(f.qty), p = parseAmount(f.price), fees = f.fees ? parseAmount(f.fees) : 0
-  const unit = p != null && qty > 0 ? (mode === 'total' ? Math.round((p / qty) * 1e4) / 1e4 : p) : undefined
+  const unit = p != null && qty > 0 ? (mode === 'total' ? lotUnit(p, qty) : p) : undefined
   const total = unit != null && fees != null ? unit * qty + (type === 'buy' ? fees : -fees) : undefined
 
   const submit = async (e: React.FormEvent) => {

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { setManualPrice } from '../data/actions.ts'
 import { daysBetween, today } from '../core/dates.ts'
-import { money, parseAmount } from '../core/format.ts'
+import { doubt } from '../core/valuation.ts'
+import { money, parseAmount, percent } from '../core/format.ts'
 import { Button, MoneyInput, openSheet, toast } from '../ui/kit.tsx'
 import { Check } from '../ui/icons.ts'
 import { CardImage } from '../ui/CardImage.tsx'
@@ -19,7 +20,7 @@ export function PriceRow({ asset, onSaved }: { asset: Asset; onSaved?: () => voi
   const n = parseAmount(v), days = age(quote)
   return <div className="pricerow">
     <CardImage card={asset} />
-    <div><b>{asset.name}</b><small>{assetSubtitle(asset)}</small><small>{quote ? money(quote.price) : 'Sans cote'}{days != null ? `, relevé ${days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : `il y a ${days} jours`}` : quote ? ', automatique' : ''}</small></div>
+    <div><b>{asset.name}</b><small>{assetSubtitle(asset)}</small><small>{quote ? money(quote.price) : 'Sans cote'}{days != null ? `, relevé ${days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : `il y a ${days} jours`}` : quote ? ', automatique' : ''}{quote?.market ? `. Marché : ${money(quote.market.price)}` : ''}</small>{doubt(quote, today()).why === 'moved' && <small className="warn">Le marché a bougé de {percent(doubt(quote, today()).move)} depuis</small>}</div>
     <div className="stack"><MarketLink asset={asset} />
       <form onSubmit={(e) => { e.preventDefault(); if (!n) return; void setManualPrice(asset.id, n); setV(''); toast(`${asset.name} : ${money(n)}.`); onSaved?.() }}>
         <MoneyInput value={v} onChange={setV} placeholder={quote ? String(quote.price.toFixed(2)).replace('.', ',') : '0,00'} aria-label={`Prix relevé pour ${asset.name}`} />
@@ -32,7 +33,7 @@ function PriceRound() {
   const { held } = usePositions()
   // Ordre figé à l'ouverture : une ligne ne doit pas sauter au moment où l'on valide. Jamais relevées d'abord, puis les plus anciennes.
   const [order] = useState(() => held.filter((p) => !p.asset.grade && (p.quote?.price ?? p.avgCost) >= 5)
-    .sort((a, b) => Math.floor((age(b.quote) ?? 9999) / 7) - Math.floor((age(a.quote) ?? 9999) / 7) || b.value - a.value).map((p) => p.asset))
+    .sort((a, b) => Number(doubt(b.quote, today()).why === 'moved') - Number(doubt(a.quote, today()).why === 'moved') || Math.floor((age(b.quote) ?? 9999) / 7) - Math.floor((age(a.quote) ?? 9999) / 7) || b.value - a.value).map((p) => p.asset))
   const [limit, setLimit] = useState(15)
   return <div className="stack">
     <p className="muted">Colle une fois le lien Cardmarket de la carte. Ensuite, un clic ouvre sa page, filtrée sur la langue, les vendeurs en France et l’état (ou mieux) : recopie la première offre. Seules les fiches de 5 € et plus sont listées, en commençant par celles à revoir.</p>

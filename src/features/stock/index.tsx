@@ -4,7 +4,9 @@ import { usePositions } from '../../shared/hooks.ts'
 import { openAsset } from '../../shared/AssetSheet.tsx'
 import { openAdd } from '../../shared/AddSheet.tsx'
 import { openPriceRound } from '../../shared/PriceRound.tsx'
-import { assetSubtitle } from '../../shared/labels.ts'
+import { assetSubtitle, DOUBTS } from '../../shared/labels.ts'
+import { doubt } from '../../core/valuation.ts'
+import { today } from '../../core/dates.ts'
 import { setSettings, useSettings } from '../../data/settings.ts'
 import { RefreshButton } from '../accueil/index.tsx'
 import { CardImage } from '../../ui/CardImage.tsx'
@@ -22,6 +24,8 @@ const SORTS: Record<string, [string, (a: Position, b: Position) => number]> = {
   set: ['Extension', (a, b) => (a.asset.setName ?? 'zz').localeCompare(b.asset.setName ?? 'zz', 'fr') || (a.asset.localId ?? '').localeCompare(b.asset.localId ?? '', 'fr', { numeric: true })],
 }
 const PAGE = 60
+/** Signale un prix à prendre avec prudence ; rien quand il est fiable. */
+const Doubtful = ({ p }: { p: Position }) => { const { why } = doubt(p.quote, today()); return why && why !== 'none' && p.qty > 0 ? <em className="doubt">{DOUBTS[why]}</em> : null }
 
 function Page() {
   const { held, all } = usePositions(), { view } = useSettings()
@@ -45,10 +49,10 @@ function Page() {
     {all.some((p) => p.missing > 0) && <p className="warn" role="alert">À vérifier : {all.filter((p) => p.missing > 0).map((p) => p.asset.name).join(', ')}. Une vente dépasse le stock présent à sa date.</p>}
     {!rows.length && <p className="muted">Rien ne correspond à ce filtre.</p>}
     {view === 'grid'
-      ? <div className="cards big">{rows.slice(0, limit).map((p) => <button type="button" className="cardcell" key={p.asset.id} onClick={() => openAsset(p.asset.id)}><span className="art"><CardImage card={p.asset} />{p.qty > 1 && <b className="qty">×{p.qty}</b>}</span><b>{p.asset.name}</b><small>{assetSubtitle(p.asset)}</small><span className="row between"><span className="num">{money(p.value)}</span>{p.quoted && (p.invested ? <Delta ratio={p.gainPct} size={13} /> : <Delta amount={p.gain} size={13} />)}</span></button>)}</div>
+      ? <div className="cards big">{rows.slice(0, limit).map((p) => <button type="button" className="cardcell" key={p.asset.id} onClick={() => openAsset(p.asset.id)}><span className="art"><CardImage card={p.asset} />{p.qty > 1 && <b className="qty">×{p.qty}</b>}</span><b>{p.asset.name}</b><small><Doubtful p={p} />{assetSubtitle(p.asset)}</small><span className="row between"><span className="num">{money(p.value)}</span>{p.quoted && (p.invested ? <Delta ratio={p.gainPct} size={13} /> : <Delta amount={p.gain} size={13} />)}</span></button>)}</div>
       : <div className="rows"><div className="rowhead" aria-hidden><span /><span>Nom</span><span>Qté</span><span>Prix moyen</span><span>Cote</span><span>Valeur</span><span>Plus-value</span></div>
         {rows.slice(0, limit).map((p) => <button type="button" className="line" key={p.asset.id} onClick={() => openAsset(p.asset.id)}>
-          <CardImage card={p.asset} /><span className="l-name"><b>{p.asset.name}</b><small>{assetSubtitle(p.asset)}</small></span>
+          <CardImage card={p.asset} /><span className="l-name"><b>{p.asset.name}</b><small><Doubtful p={p} />{assetSubtitle(p.asset)}</small></span>
           <span className="l-qty" data-l="Quantité">{p.qty}</span><span className="l-avg" data-l="Prix moyen">{money(p.qty ? p.avgCost : undefined)}</span><span className="l-quote" data-l="Cote">{p.quote ? money(p.quote.price) : 'sans cote'}</span>
           <span className="l-val" data-l="Valeur">{money(p.value)}</span><span className="l-gain">{p.qty ? (p.quoted ? <><span className="only-wide"><Delta amount={p.gain} ratio={p.invested ? p.gainPct : undefined} /></span><span className="only-small">{p.invested ? <Delta ratio={p.gainPct} /> : <Delta amount={p.gain} />}</span></> : '–') : <Delta amount={p.realized} />}</span></button>)}</div>}
     {rows.length > limit && <div className="row center"><Button onClick={() => setLimit(limit + PAGE)}>Afficher la suite ({rows.length - limit})</Button></div>}

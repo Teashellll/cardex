@@ -1,7 +1,7 @@
 import type { Asset, ISODate, Quote } from './types.ts'
 import type { LangKind, LangPrices } from './langprice.ts'
 import { daysBetween } from './dates.ts'
-import { pickQuote, type PriceBasis, type RawPricing, type RawVariants } from './quotes.ts'
+import { cardQuote, type PriceBasis, type RawPricing, type RawPrinting, type RawVariants } from './quotes.ts'
 
 export const TCGDEX = 'https://api.tcgdex.net/v2'
 
@@ -16,7 +16,7 @@ export interface RawCard {
   types?: string[]
   category?: string
   variants?: RawVariants
-  variants_detailed?: { type?: string; thirdParty?: { cardmarket?: number }; pricing?: RawPricing }[]
+  variants_detailed?: RawPrinting[]
   pricing?: RawPricing
   set?: { id: string; name: string }
 }
@@ -82,7 +82,7 @@ async function applyLang(assets: Asset[], base: Quote[], o: QuoteOptions): Promi
     const prices = list.length && o.langPrices ? await o.langPrices(kind, list.map((t) => t.q.productId!)) : new Map<number, LangPrices>()
     for (const { q, lang, old } of list) {
       const price = prices.get(q.productId!)?.[lang as keyof LangPrices]
-      if (price) out.push({ ...q, price, kind: `lang:${lang}`, langDate: o.now, approx: undefined })
+      if (price) out.push({ ...q, price, kind: `lang:${lang}`, langDate: o.now, approx: undefined, approxWhy: undefined })
       // Pas de nouveau prix : on garde le dernier relevé plutôt que de sauter d'une nature de cote à l'autre.
       else if (old?.langDate && daysBetween(old.langDate, o.now) <= KEEP_DAYS) out.push({ ...q, price: old.price, kind: old.kind, langDate: old.langDate })
       else out.push({ ...q, langMissing: lang })
@@ -110,8 +110,8 @@ export async function fetchQuotes(assets: Asset[], o: QuoteOptions): Promise<{ q
     try {
       const card = await o.getCard(cardId)
       for (const a of list) {
-        const usd = !card.pricing?.cardmarket && card.pricing?.tcgplayer ? await (rate ??= o.usdToEur?.()) : undefined
-        const q = pickQuote(card.pricing, card.variants, a.variant ?? 'normal', o.basis, usd)
+        const usd = !card.pricing?.cardmarket && card.pricing?.tcgplayer && !cardQuote(card, a.variant ?? 'normal', o.basis) ? await (rate ??= o.usdToEur?.()) : undefined
+        const q = cardQuote(card, a.variant ?? 'normal', o.basis, usd)
         if (q) quotes.push({ id: a.id, ...stamp, ...q })
         else missing.push(a.id)
       }

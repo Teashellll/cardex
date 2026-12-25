@@ -30,6 +30,15 @@ tests/        core, stockage, synchronisation et veilleur ; `fiabilite` et `stoc
 - **Fichier partagé `cardex-v2.json`.** L'ancien `cardex.json` est lu, jamais écrit : il reste l'état d'avant la version 2. Un fichier d'un format plus récent est refusé en lecture comme en écriture.
 - **Ventes impossibles** : `shortfall` (`core/portfolio.ts`) les refuse à la saisie et les signale si deux appareils en créent une en fusionnant.
 
+## D'où viennent les chiffres
+
+- `ledger` (`core/portfolio.ts`) déroule les mouvements d'une fiche ; prix moyen, ventes, bilan par année et courbe investie en découlent tous.
+- **Résultat global** = valeur estimée + ventes encaissées − dépenses totales. **Résultat sur une période** = le même calcul, moins sa valeur au début de la période (`core/timeline.ts`).
+- La courbe de valeur est recalculée depuis l'historique des cotes ; les photos quotidiennes (`snapshots`) n'indiquent plus que les jours suivis. Avant sa première cote, une fiche vaut son prix payé.
+- **Valeur notée et marché cohabitent** : la valeur notée compte dans le stock, la cote automatique (`market`) nourrit les alertes et les variations (`signal` dans `core/valuation.ts`).
+- `sameSeries` (`core/quotes.ts`) empêche de prendre un changement de source, de produit ou de précision pour une hausse.
+- `cardQuote` lit la cote impression par impression. Une cote non exacte porte `approx` et sa raison `approxWhy`.
+
 ### Revenir à la version d'avant (format 1)
 
 Annuler le commit de `main` ne suffit pas : l'ancien code ne sait pas ouvrir la base version 4 de l'appareil. Il faut, sur chaque appareil, effacer les données du site puis reconfigurer la synchronisation : l'ancien code repart alors de `cardex.json`, resté dans l'état d'avant le passage. Ce qui a été saisi depuis n'y est pas, donc télécharger d'abord une sauvegarde.

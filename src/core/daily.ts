@@ -1,6 +1,6 @@
 import type { AlertEvent, AlertRule, Dump, ISODate, PriceHistory, Quote, Snapshot, Valuation } from './types.ts'
 import { buildPositions, totals } from './portfolio.ts'
-import { compactPoints, kindOf } from './quotes.ts'
+import { compactPoints, sameSeries } from './quotes.ts'
 import { effectiveQuote, effectiveQuotes } from './valuation.ts'
 import { evaluateAlerts } from './alerts.ts'
 
@@ -30,8 +30,9 @@ export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'h
     if (newQuote.has(id)) autos.set(id, newQuote.get(id)!)
     if (newManual.has(id)) manuals.set(id, newManual.get(id)!)
     const q = price(id)
-    if (!q) continue
-    const since = before && kindOf(before) !== kindOf(q) ? now : old?.since
+    // Le prix noté reste la valeur : la tendance qui continue d'arriver derrière ne touche pas à sa courbe.
+    if (!q || (q.source === 'manual' && !newManual.has(id))) continue
+    const since = before && !sameSeries(before, q) ? now : old?.since
     const h: PriceHistory = { id: q.id, updatedAt: at, points: compactPoints({ ...old?.points, [now]: q.price }, now), ...(since ? { since } : {}) }
     history.set(q.id, h)
     changedHistory.push(h)
@@ -54,10 +55,9 @@ export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'h
   }
 }
 
-/** Assets dont il faut suivre la cote : ce que l'on possède et ce que visent les alertes. */
-export function assetsToQuote(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'alertRules'> & Partial<Pick<Dump, 'valuations'>>) {
-  const quotes = effectiveQuotes(d.quotes, d.valuations)
-  const wanted = new Set(buildPositions(alive(d.assets), alive(d.transactions), quotes).filter((p) => p.qty > 0).map((p) => p.asset.id))
+/** Assets dont il faut suivre la cote : ce que l'on possède et ce que visent les alertes, y compris quand un prix est noté à la main. */
+export function assetsToQuote(d: Pick<Dump, 'assets' | 'transactions' | 'alertRules'>) {
+  const wanted = new Set(buildPositions(alive(d.assets), alive(d.transactions), new Map()).filter((p) => p.qty > 0).map((p) => p.asset.id))
   for (const r of alive(d.alertRules)) if (r.enabled && r.target !== 'all') wanted.add(r.target)
-  return alive(d.assets).filter((a) => wanted.has(a.id) && !a.grade && quotes.get(a.id)?.source !== 'manual' && (a.cardId || a.marketId))
+  return alive(d.assets).filter((a) => wanted.has(a.id) && !a.grade && (a.cardId || a.marketId))
 }

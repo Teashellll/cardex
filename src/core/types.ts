@@ -60,6 +60,8 @@ export interface Quote extends Rec {
   fetchedAt: number
   /** Vrai si la version exacte n'est pas cotée et que l'on a pris une version voisine. */
   approx?: boolean
+  /** Pourquoi : version voisine, 1re édition mêlée à l'illimitée, ou 1re édition mêlée à la version sans ombre. */
+  approxWhy?: 'version' | 'editions' | 'shadowless'
   /** Nature du prix : « trend », « avg7 », « avg30 » ou « lang:FR ». On ne compare jamais deux natures entre elles. */
   kind?: string
   /** Jour du relevé par langue. */
@@ -131,6 +133,8 @@ export interface Valuation extends Rec {
   price: number
   /** Moment du relevé. */
   at: number
+  /** Cote automatique à ce moment-là : permet de dire si le marché a bougé depuis. */
+  market?: { price: number; kind: string }
 }
 
 /** Page Cardmarket exacte, collée par la personne. id = asset. */

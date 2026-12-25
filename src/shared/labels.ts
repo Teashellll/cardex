@@ -1,10 +1,18 @@
-import type { Asset, Variant } from '../core/types.ts'
+import type { Asset, Quote, Variant } from '../core/types.ts'
+import type { Doubt } from '../core/valuation.ts'
 
 export const VARIANTS: Record<Variant, string> = { normal: 'Normale', holo: 'Holo', reverse: 'Reverse', firstEdition: '1ʳᵉ édition' }
 export const CONDITIONS = [['MT', 'Mint'], ['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['PL', 'Played'], ['PO', 'Poor']] as const
 export const LANGS = [['FR', 'Français'], ['EN', 'Anglais'], ['JP', 'Japonais'], ['DE', 'Allemand'], ['IT', 'Italien'], ['ES', 'Espagnol'], ['KR', 'Coréen'], ['CN', 'Chinois']] as const
 export const ITEM_TYPES = ['Display', 'ETB', 'Coffret', 'Booster', 'Blister', 'Tripack', 'Tin', 'Accessoire', 'Autre']
 export const SOURCES = { cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer, converti en euros', manual: 'saisie à la main', demo: 'fictive' }
+
+export const DOUBTS: Record<Doubt, string> = { none: 'sans cote', approx: 'approché', old: 'prix ancien', moved: 'à revoir' }
+export const APPROX: Record<NonNullable<Quote['approxWhy']>, string> = {
+  version: 'Cote d’une version voisine : celle-ci n’est pas cotée',
+  editions: 'Cardmarket mélange ici la 1ʳᵉ édition et l’illimitée : la tienne vaut sans doute plus, note son prix à la main',
+  shadowless: 'Cardmarket réunit ici la 1ʳᵉ édition et la version sans ombre',
+}
 
 const RARITY: Record<string, string> = {
   Common: 'Commune', Uncommon: 'Peu commune', Rare: 'Rare', 'Holo Rare': 'Rare holo', 'Rare Holo': 'Rare holo', 'Double rare': 'Double rare', 'Ultra Rare': 'Ultra rare',

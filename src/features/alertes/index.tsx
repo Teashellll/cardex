@@ -25,7 +25,7 @@ function RuleForm({ target, rule }: { target?: Asset; rule?: AlertRule }) {
   const [v, setV] = useState(rule ? String(rule.threshold).replace('.', ',') : '20'), [min, setMin] = useState(String(rule?.minPrice ?? 5))
   const [pick, setPick] = useState(false)
   const price = kind === 'above' || kind === 'below', n = parseAmount(v)
-  const asset = assets.find((a) => a.id === who), quote = who !== 'all' ? quoteOf(who) : undefined
+  const asset = assets.find((a) => a.id === who), mine = who !== 'all' ? quoteOf(who) : undefined, quote = mine?.market ?? mine
   const choices = useMemo(() => {
     const l = [...held].sort((a, b) => b.value - a.value).map((p) => p.asset)
     return asset && !l.includes(asset) ? [asset, ...l] : l
@@ -48,7 +48,7 @@ function RuleForm({ target, rule }: { target?: Asset; rule?: AlertRule }) {
       <option value="all">Tout mon stock</option><option value="+">Une carte que je n’ai pas…</option>{choices.map((a) => <option key={a.id} value={a.id}>{a.name}, {assetSubtitle(a)}</option>)}</select>}</Field>
     <Field label="Me prévenir en cas de">{(id) => <select id={id} value={kind} onChange={(e) => { const k = e.target.value as AlertKind, p = k === 'above' || k === 'below'; if (p !== price) setV(p ? (quote ? String(Math.round(quote.price * (k === 'above' ? 1.2 : 0.8) * 100) / 100).replace('.', ',') : '') : '20'); setKind(k) }}>{kinds.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</Field>
     <div className="grid2">
-      <Field label={price ? 'Prix' : 'Au moins'} hint={price && quote ? `Cote actuelle : ${money(quote.price)}` : undefined}>{(id) => <MoneyInput id={id} value={v} onChange={setV} suffix={price ? '€' : '%'} />}</Field>
+      <Field label={price ? 'Prix' : 'Au moins'} hint={price && quote ? `${mine?.market ? 'Tendance du marché' : 'Cote actuelle'} : ${money(quote.price)}` : undefined}>{(id) => <MoneyInput id={id} value={v} onChange={setV} suffix={price ? '€' : '%'} />}</Field>
       {!price && <Field label="Sur la période">{(id) => <select id={id} value={String(win)} onChange={(e) => setWin(e.target.value === 'cost' ? 'cost' : (Number(e.target.value) as AlertWindow))}>{([1, 7, 30, 'cost'] as AlertWindow[]).map((w) => <option key={w} value={String(w)}>{windowLabel(w)}</option>)}</select>}</Field>}
     </div>
     {who === 'all' && <Field label="Ignorer les cartes sous" hint="Une commune qui passe de 0,05 € à 0,10 € fait +100 % : ce filtre évite ce bruit.">{(id) => <MoneyInput id={id} value={min} onChange={setMin} />}</Field>}
@@ -76,7 +76,7 @@ function Page() {
     {!rules.length && !events.length && <Empty icon={Bell} title="Aucune alerte pour l’instant"><p>Fixe un seuil de prix ou un pourcentage de hausse ou de baisse, sur une carte ou sur tout ton stock.</p></Empty>}
     {events.length > 0 && <Section title="Déclenchées" action={unread.length > 0 && <Button onClick={() => void put('alertEvents', ...unread.map((e) => ({ ...e, read: true })))}>Tout marquer comme lu</Button>}><Events limit={50} /></Section>}
     {rules.length > 0 && <Section title="Surveillance en cours"><ul className="rules">{rules.map((r) => <RuleRow key={r.id} r={r} name={names.get(r.target)} />)}</ul></Section>}
-    {rules.length > 0 && <p className="muted">Une alerte part une seule fois quand le seuil est franchi, puis se réarme quand la cote repasse de l’autre côté.</p>}
+    {rules.length > 0 && <p className="muted">Une alerte part une seule fois quand le seuil est franchi, puis se réarme quand la cote repasse de l’autre côté. Les alertes suivent la tendance du marché, même pour une carte dont tu as noté le prix.</p>}
   </div>
 }
 

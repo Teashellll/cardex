@@ -13,7 +13,7 @@ import { Button, Empty, Progress, Section, Segmented, toast } from '../../ui/kit
 import { BookOpen, ChevronLeft, Copy, Heart, Search } from '../../ui/icons.ts'
 import { longDate, money, normalize, plural } from '../../core/format.ts'
 import { pool } from '../../core/tcgdex.ts'
-import { pickQuote } from '../../core/quotes.ts'
+import { cardQuote } from '../../core/quotes.ts'
 
 /** Numérotée = dans le compte officiel (1 à 165 pour une extension de 165). Le reste : cartes secrètes. */
 const isMain = (c: CardRef) => (/^\d+$/.test(c.localId) ? Number(c.localId) <= c.set.official : c.set.cards.length === c.set.official)
@@ -48,7 +48,7 @@ function SetPage({ set, owned }: { set: SetInfo; owned: Map<string, number> }) {
     const found: { price: number; id?: number }[] = []
     await pool(missing, 6, async (x) => {
       const card = await getCard(x.id).catch(() => undefined)
-      const q = card && pickQuote(card.pricing, card.variants, card.variants?.normal ? 'normal' : 'holo', getBasis())
+      const q = card && cardQuote(card, card.variants?.normal ? 'normal' : 'holo', getBasis())
       if (q) found.push({ price: q.price, id: q.productId })
       setCost(`Calcul en cours : ${++done}/${missing.length}`)
     })

@@ -11,14 +11,22 @@ import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
 import { usePositions, useQuote } from './hooks.ts'
 import { MarketLink } from './MarketLink.tsx'
-import { assetSubtitle, langName, SOURCES } from './labels.ts'
+import { APPROX, assetSubtitle, langName, SOURCES } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { byDate } from '../core/portfolio.ts'
-import { longDate, money, plural, signedMoney } from '../core/format.ts'
-import type { Asset, Transaction } from '../core/types.ts'
+import { longDate, money, percent, plural, signedMoney } from '../core/format.ts'
+import { doubt } from '../core/valuation.ts'
+import type { Asset, Quote, Transaction } from '../core/types.ts'
 
 function ManualPrice({ asset }: { asset: Asset }) {
-  return <div className="stack"><PriceRow asset={asset} onSaved={closeSheet} /><p className="muted">Le prix saisi remplace la cote automatique jusqu’à ce que tu y reviennes. Chaque saisie alimente la courbe.</p></div>
+  return <div className="stack"><PriceRow asset={asset} onSaved={closeSheet} /><p className="muted">Le prix saisi devient la valeur de ta carte. La tendance du marché continue d’être suivie à côté, et tes alertes la surveillent.</p></div>
+}
+
+/** D'où vient le prix affiché, et ses réserves. */
+function origin(q: Quote, a: Asset) {
+  if (q.source === 'manual') return `Ta valeur, notée le ${longDate(today(new Date(q.fetchedAt)))}`
+  if (q.kind?.startsWith('lang:')) return `Offre la plus basse en ${langName(q.kind.slice(5))}${a.kind === 'card' ? ', état Near Mint au moins' : ''}, relevée le ${longDate(q.langDate!)}`
+  return `Cote ${SOURCES[q.source]}${q.sourceDate ? ` du ${longDate(q.sourceDate)}` : ''}${q.approx ? `. ${APPROX[q.approxWhy ?? 'version']}` : ''}${q.langMissing ? `. Tendance toutes langues : pas de prix ${langName(q.langMissing)} pour cette fiche` : ''}`
 }
 
 const openTx = (asset: Asset, o: { type?: 'buy' | 'sell'; edit?: Transaction; price?: number }) =>
@@ -31,6 +39,7 @@ function AssetSheet({ id }: { id: string }) {
   const pos = usePositions().all.find((p) => p.asset.id === id)
   const points = useMemo(() => Object.entries(history?.points ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value })), [history])
   if (!asset) return <p>Cette fiche a été supprimée.</p>
+  const market = quote?.market, trend = market ?? quote, d = doubt(quote, today())
   const auto = !asset.grade && (asset.cardId || asset.marketId)
   const del = async (t: Transaction) => { const no = deletionRefusal(t); if (no) return toast(`Suppression impossible. ${no}`); await deleteTransaction(t.id); toast('Mouvement supprimé.', { label: 'Annuler', run: () => void saveTransaction(t) }) }
   return <div className="cardsheet">
@@ -39,9 +48,12 @@ function AssetSheet({ id }: { id: string }) {
       <p className="muted">{assetSubtitle(asset)}</p>
       <div><p className="bigprice">{quote ? money(quote.price) : 'Pas de cote'}</p>
         {pos && pos.qty > 0 && quote && <Delta amount={pos.gain} ratio={pos.invested ? pos.gainPct : undefined} />}
-        <p className="muted">{quote ? quote.kind?.startsWith('lang:') ? `Offre la plus basse en ${langName(quote.kind.slice(5))}${asset.kind === 'card' ? ', état Near Mint au moins' : ''}, relevée le ${longDate(quote.langDate!)}.` : `Cote ${SOURCES[quote.source]}${quote.source === 'manual' ? ` le ${longDate(today(new Date(quote.fetchedAt)))}` : quote.sourceDate ? ` du ${longDate(quote.sourceDate)}` : ''}${quote.approx ? ', d’une version voisine' : ''}${quote.langMissing ? `. Tendance toutes langues : pas de prix ${langName(quote.langMissing)} pour cette fiche` : ''}.` : auto ? 'Elle arrivera à la prochaine actualisation, ou saisis-la à la main.' : 'Saisis-la pour suivre la valeur.'}</p></div>
-      {quote?.avg7 != null && <dl className="facts"><div><dt>Toutes langues, 7 j</dt><dd>{money(quote.avg7)}</dd></div><div><dt>Toutes langues, 30 j</dt><dd>{money(quote.avg30)}</dd></div></dl>}
-      {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty ? money(pos.avgCost) : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur</dt><dd>{money(pos.value)}</dd></div></dl>}
+        <p className="muted">{quote ? `${origin(quote, asset)}.` : auto ? 'Elle arrivera à la prochaine actualisation, ou saisis-la à la main.' : 'Saisis-la pour suivre la valeur.'}</p>
+        {market && <p>Tendance du marché : <b>{money(market.price)}</b>{d.move != null && Math.abs(d.move) >= 0.005 ? `, ${percent(d.move)} depuis ton relevé` : ''}. <span className="muted">Toutes langues et tous états. Tes alertes suivent ce prix.</span></p>}
+        {d.why === 'moved' && <p className="warn">Le marché a bougé depuis ton relevé : pense à revoir ton prix.</p>}
+        {d.why === 'old' && <p className="warn">Prix noté il y a {d.days} jours : pense à le revoir.</p>}</div>
+      {trend?.avg7 != null && <dl className="facts"><div><dt>Toutes langues, 7 j</dt><dd>{money(trend.avg7)}</dd></div><div><dt>Toutes langues, 30 j</dt><dd>{money(trend.avg30)}</dd></div></dl>}
+      {pos && <dl className="facts strong"><div><dt>En stock</dt><dd>{pos.qty}</dd></div><div><dt>Prix moyen</dt><dd>{pos.qty ? money(pos.avgCost) : '–'}</dd></div><div><dt>Investi</dt><dd>{money(pos.invested)}</dd></div><div><dt>Valeur estimée</dt><dd>{money(pos.value)}</dd></div></dl>}
       {pos && pos.realized !== 0 && <p className="muted">Déjà gagné sur tes ventes : {signedMoney(pos.realized)}</p>}
       {pos && pos.missing > 0 && <p className="warn" role="alert">Une vente dépasse le stock présent à sa date ({pos.missing} en trop). Corrige les dates ou les quantités ci-dessous : cette vente n’est pas comptée dans tes gains.</p>}
       <div className="row wrap">

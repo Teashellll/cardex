@@ -3,7 +3,7 @@ import { DEMO } from './env.ts'
 import { setSettings } from './settings.ts'
 import { getCard, getSealed, type CardRef } from './catalog/index.ts'
 import { assetsToQuote, runDaily } from '../core/daily.ts'
-import { isBasis, type PriceBasis } from '../core/quotes.ts'
+import { isBasis, kindOf, type PriceBasis } from '../core/quotes.ts'
 import { assetLang } from '../core/langprice.ts'
 import { longDate, plural } from '../core/format.ts'
 import { shortfall } from '../core/portfolio.ts'
@@ -66,8 +66,8 @@ export const deleteTransaction = (id: string) => remove('transactions', id)
 export const quoteOf = (id: string) => effectiveQuote(get('quotes', id), get('valuations', id))
 
 export function setManualPrice(assetId: string, price: number) {
-  const at = Date.now()
-  return applyDaily([], [{ id: assetId, updatedAt: at, at, price }])
+  const at = Date.now(), auto = get('quotes', assetId)
+  return applyDaily([], [{ id: assetId, updatedAt: at, at, price, ...(auto ? { market: { price: auto.price, kind: kindOf(auto) } } : {}) }])
 }
 /** Page Cardmarket exacte d'une fiche ; undefined la retire. */
 export const setMarketLink = (assetId: string, url?: string) => (url ? put('links', { id: assetId, url }) : remove('links', assetId))
@@ -110,7 +110,7 @@ let running: Promise<RefreshReport> | undefined
 export async function refreshQuotes(o: { only?: string[]; onProgress?: (d: number, t: number) => void } = {}): Promise<RefreshReport> {
   if (running && !o.only) return running
   const job = (async () => {
-    let assets = assetsToQuote({ assets: all('assets'), transactions: all('transactions'), quotes: all('quotes'), alertRules: all('alertRules'), valuations: all('valuations') })
+    let assets = assetsToQuote({ assets: all('assets'), transactions: all('transactions'), alertRules: all('alertRules') })
     if (o.only) assets = assets.filter((a) => o.only!.includes(a.id))
     const sealedFile = assets.some((a) => a.marketId) ? await getSealed() : undefined
     const r = await fetchQuotes(assets, {

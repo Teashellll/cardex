@@ -11,13 +11,15 @@ import { assetSubtitle } from '../../shared/labels.ts'
 import { CardImage } from '../../ui/CardImage.tsx'
 import { ErrorBoundary } from '../../ui/ErrorBoundary.tsx'
 import { LineChart } from '../../ui/LineChart.tsx'
-import { Button, Delta, Empty, Section, Segmented, toast } from '../../ui/kit.tsx'
+import { Button, Delta, Empty, openSheet, Section, Segmented, toast } from '../../ui/kit.tsx'
 import { Boxes, House, Plus, RefreshCw, ScanLine } from '../../ui/icons.ts'
 import { go } from '../../app/router.ts'
 import { addDays, today } from '../../core/dates.ts'
-import { money, percent, plural } from '../../core/format.ts'
+import { longDate, money, percent, plural, signedMoney } from '../../core/format.ts'
 import { investedSeries } from '../../core/portfolio.ts'
 import { variation } from '../../core/quotes.ts'
+import { signal } from '../../core/valuation.ts'
+import { periodResult, timeline } from '../../core/timeline.ts'
 
 type Range = '30' | '90' | '365' | 'all'
 
@@ -33,34 +35,43 @@ export function RefreshButton() {
   return <Button icon={RefreshCw} busy={!!p} onClick={() => void run()} title={lastRefresh ? `Dernière actualisation : ${new Date(lastRefresh).toLocaleString('fr-FR')}` : undefined}>{p && p !== '…' ? p : 'Actualiser'}</Button>
 }
 
+/** Explique chaque montant de l'accueil avec les chiffres du moment. */
+function Figures() {
+  const { totals: t, balance: b, overall: o } = usePositions()
+  return <ul className="howlist">
+          <li><b>Valeur estimée</b> : ton prix noté s’il existe, sinon la cote automatique. Frais et commissions de revente non déduits.</li>
+          <li><b>Investi</b> : ce que t’ont coûté les pièces encore en stock, frais compris.</li>
+          <li><b>Résultat global</b> : {signedMoney(t.gain)} sur le stock et {signedMoney(t.realized)} sur tes ventes{o.ratio != null && <>, soit {percent(o.ratio)} des {money(b.all.spent)} dépensés depuis le début</>}.</li>
+          <li>Un achat ajouté avec une date passée est compté au prix payé jusqu’à sa première cote connue.</li></ul>
+}
+
 function Hero() {
-  const { totals: t, held } = usePositions(), snaps = useTable('snapshots'), txs = useTable('transactions')
+  const { totals: t, held, overall: o } = usePositions(), snaps = useTable('snapshots'), txs = useTable('transactions'), hist = useTable('history')
   const [range, setRange] = useState<Range>('90')
   const now = today()
   const best = useMemo(() => held.filter((p) => p.asset.cardId).sort((a, b) => b.value / b.qty - a.value / a.qty).slice(0, 3), [held])
   const { series, period } = useMemo(() => {
     const from = range === 'all' ? '0000' : addDays(now, -Number(range))
-    const value = snaps.filter((s) => s.id >= from && s.id < now).map((s) => ({ date: s.id, value: s.value })).sort((a, b) => a.date.localeCompare(b.date))
+    const value = timeline(txs, hist, snaps.filter((s) => s.id >= from && s.id < now).map((s) => s.id)).map((d) => ({ date: d.date, value: d.value }))
     value.push({ date: now, value: t.value })
     const all = investedSeries(txs), before = all.filter((p) => p.date < from).at(-1), inside = all.filter((p) => p.date >= from)
     // Point de départ : on prolonge le montant investi jusqu'au bord gauche de la période.
     const start = range === 'all' ? undefined : value[0].date < (inside[0]?.date ?? now) ? value[0].date : inside[0]?.date
     const invested = [...(before && start && start !== inside[0]?.date ? [{ date: start, value: before.value }] : []), ...inside]
     if (invested.at(-1)?.date !== now) invested.push({ date: now, value: t.invested })
-    const first = snaps.filter((s) => s.id >= from).sort((a, b) => a.id.localeCompare(b.id))[0]
-    const base = first && first.id < now ? t.gain - (first.value - first.invested) : undefined
-    return { series: [{ name: 'Valeur actuelle', color: 'var(--c1)', points: value, area: true }, { name: 'Montant investi', color: 'var(--c2)', points: invested, step: true, area: 'theme' as const }], period: base }
-  }, [snaps, txs, range, t, now])
+    return { series: [{ name: 'Valeur estimée', color: 'var(--c1)', points: value, area: true }, { name: 'Montant investi', color: 'var(--c2)', points: invested, step: true, area: 'theme' as const }], period: range === 'all' ? undefined : periodResult(t, txs, hist, snaps, from, now) }
+  }, [snaps, txs, hist, range, t, now])
   return <div className="hero">
     <div className="hero-in">
-      <div className="hero-fig"><div className="score"><h1>Valeur du stock</h1><p className="figure">{money(t.value)}</p><Delta amount={t.gain} ratio={t.invested ? t.gainPct : undefined} size={18} />{best.length > 0 && <div className="fan" aria-hidden>{best.map((p) => <CardImage key={p.asset.id} card={p.asset} />)}</div>}</div>
-        <dl className="facts"><div><dt>Investi</dt><dd>{money(t.invested)}</dd></div><div><dt>Gagné sur les ventes</dt><dd>{money(t.realized)}</dd></div><div><dt>Pièces</dt><dd>{t.count.toLocaleString('fr-FR')}</dd></div></dl>
+      <div className="hero-fig"><div className="score"><h1>Valeur estimée du stock</h1><p className="figure">{money(t.value)}</p><Delta amount={t.gain} ratio={t.invested ? t.gainPct : undefined} size={18} />{best.length > 0 && <div className="fan" aria-hidden>{best.map((p) => <CardImage key={p.asset.id} card={p.asset} />)}</div>}</div>
+        <dl className="facts"><div><dt>Investi</dt><dd>{money(t.invested)}</dd></div><div><dt>Résultat global</dt><dd>{signedMoney(o.result)}</dd></div><div><dt>Pièces</dt><dd>{t.count.toLocaleString('fr-FR')}</dd></div></dl>
+        <button type="button" className="how" onClick={() => openSheet('D’où viennent ces chiffres ?', <Figures />)}>D’où viennent ces chiffres ?</button>
         {t.unquoted > 0 && <p className="note">{plural(t.unquoted, 'fiche')} sans cote : comptée{t.unquoted > 1 ? 's' : ''} au prix payé.</p>}
       </div>
       <div className="hero-chart">
         <h2 className="chart-title">Évolution</h2>
-        <div className="row between wrap"><Segmented label="Période" value={range} onChange={setRange} options={[['30', '1 mois'], ['90', '3 mois'], ['365', '1 an'], ['all', 'Tout']]} />{period != null && <span className="note">Plus-value sur la période : <Delta amount={period} /></span>}</div>
-        <LineChart label="Valeur du stock et montant investi" series={series} height={240} zero />
+        <div className="row between wrap"><Segmented label="Période" value={range} onChange={setRange} options={[['30', '1 mois'], ['90', '3 mois'], ['365', '1 an'], ['all', 'Tout']]} />{period != null && <span className="note">Résultat {period.since ? `depuis le ${longDate(period.since)}` : 'sur la période'}, ventes comprises : <Delta amount={period.gain} /></span>}</div>
+        <LineChart label="Valeur estimée du stock et montant investi" series={series} height={240} zero />
         {snaps.length < 3 && <p className="note">La courbe de valeur démarre aujourd’hui et gagne un point par jour.</p>}
       </div>
     </div>
@@ -71,12 +82,12 @@ function Movers() {
   const { held } = usePositions(), hist = useTable('history')
   const rows = useMemo(() => {
     const h = new Map(hist.map((x) => [x.id, x])), now = today()
-    return held.map((p) => ({ p, v: variation(7, now, p.quote, h.get(p.asset.id)) })).filter((r) => r.v != null && Math.abs(r.v) >= 0.005 && r.p.quote!.price >= 1)
+    return held.map((p) => { const s = signal(p.quote, h.get(p.asset.id)); return { p, price: s?.quote.price ?? 0, market: !!p.quote?.market, v: variation(7, now, s?.quote, s?.history) } }).filter((r) => r.v != null && Math.abs(r.v) >= 0.005 && r.price >= 1)
       .sort((a, b) => Math.abs(b.v!) - Math.abs(a.v!)).slice(0, 6)
   }, [held, hist])
   if (!rows.length) return null
   return <Section title="Ce qui bouge sur 7 jours" action={<RefreshButton />}>
-    <ul className="movers">{rows.map(({ p, v }) => <li key={p.asset.id}><button type="button" onClick={() => openAsset(p.asset.id)}><CardImage card={p.asset} /><span><b>{p.asset.name}</b><small>{assetSubtitle(p.asset)}</small></span><span className="num"><b>{money(p.quote!.price)}</b><Delta ratio={v} /></span></button></li>)}</ul>
+    <ul className="movers">{rows.map(({ p, v, price, market }) => <li key={p.asset.id}><button type="button" onClick={() => openAsset(p.asset.id)}><CardImage card={p.asset} /><span><b>{p.asset.name}</b><small>{assetSubtitle(p.asset)}{market && ', tendance du marché'}</small></span><span className="num"><b>{money(price)}</b><Delta ratio={v} /></span></button></li>)}</ul>
   </Section>
 }
 

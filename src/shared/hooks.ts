@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRecord, useTable } from '../data/db.ts'
 import { effectiveQuote, effectiveQuotes } from '../core/valuation.ts'
-import { buildPositions, totals } from '../core/portfolio.ts'
+import { balance, buildPositions, overall, totals } from '../core/portfolio.ts'
 
 /** Stock calculé en direct à partir des mouvements et des cotes. */
 export function usePositions() {
   const assets = useTable('assets'), txs = useTable('transactions'), quotes = useTable('quotes'), noted = useTable('valuations')
   return useMemo(() => {
     const all = buildPositions(assets, txs, effectiveQuotes(quotes, noted))
-    return { all, held: all.filter((p) => p.qty > 0), totals: totals(all) }
+    const t = totals(all), b = balance(txs)
+    return { all, held: all.filter((p) => p.qty > 0), totals: t, balance: b, overall: overall(t, b.all.spent) }
   }, [assets, txs, quotes, noted])
 }
 

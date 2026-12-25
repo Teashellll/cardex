@@ -1,4 +1,5 @@
-import type { Asset, ISODate, Quote, Transaction } from './types.ts'
+import type { Asset, ISODate, Transaction } from './types.ts'
+import type { PricedQuote } from './valuation.ts'
 
 export interface Position {
   asset: Asset
@@ -6,7 +7,7 @@ export interface Position {
   /** Prix de revient unitaire (frais inclus), méthode du coût moyen pondéré. */
   avgCost: number
   invested: number
-  quote?: Quote
+  quote?: PricedQuote
   /** Valeur actuelle ; sans cote, on retient le prix payé pour ne pas inventer de perte. */
   value: number
   gain: number
@@ -19,28 +20,72 @@ export interface Position {
   missing: number
 }
 
-const round = (n: number) => Math.round(n * 1e6) / 1e6
+export const round = (n: number) => Math.round(n * 1e6) / 1e6
+/** Prix unitaire d'un lot, assez précis pour que quantité × unité redonne le total payé, même pour des milliers de cartes. */
+export const lotUnit = (total: number, qty: number) => Math.round((total / qty) * 1e10) / 1e10
 /** À date égale les achats passent avant les ventes, puis ordre de saisie. */
 export const byDate = (a: Transaction, b: Transaction) =>
   a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === 'buy' ? -1 : 1) || a.id.localeCompare(b.id)
 
-/** Rejoue les mouvements d'un asset. Le coût moyen ne change pas à la vente. */
-export function replay(txs: Transaction[], until?: ISODate) {
-  let qty = 0, cost = 0, realized = 0
-  for (const t of [...txs].sort(byDate)) {
-    if (until && t.date > until) break
-    if (t.type === 'buy') {
-      qty += t.qty
-      cost += t.qty * t.unitPrice + t.fees
-    } else {
-      const sold = Math.min(t.qty, qty)
-      const avg = qty ? cost / qty : 0
-      realized += sold * t.unitPrice - t.fees - sold * avg
-      cost -= sold * avg
-      qty -= sold
+/** Un mouvement et l'état de la fiche juste après lui. */
+export interface Step { tx: Transaction; qty: number; cost: number; realized: number; /** Argent sorti (achat, frais compris) ou rentré (vente, frais déduits). */ cash: number }
+
+/** Déroule les mouvements d'un seul asset dans l'ordre des dates. Le coût moyen ne change pas à la vente. */
+export function ledger(txs: Transaction[]): Step[] {
+  let qty = 0, cost = 0
+  return [...txs].sort(byDate).map((tx) => {
+    if (tx.type === 'buy') {
+      const cash = tx.qty * tx.unitPrice + tx.fees
+      qty += tx.qty
+      cost += cash
+      return { tx, qty, cost, realized: 0, cash }
     }
+    const sold = Math.min(tx.qty, qty), out = qty ? (sold * cost) / qty : 0, cash = sold * tx.unitPrice - tx.fees
+    qty -= sold
+    cost = qty ? cost - out : 0
+    return { tx, qty, cost, realized: cash - out, cash }
+  })
+}
+
+/** Rejoue les mouvements d'un asset, jusqu'à une date si besoin. */
+export function replay(txs: Transaction[], until?: ISODate) {
+  const steps = ledger(until ? txs.filter((t) => t.date <= until) : txs), last = steps.at(-1)
+  return { qty: last?.qty ?? 0, cost: round(last?.cost ?? 0), realized: round(steps.reduce((s, x) => s + x.realized, 0)) }
+}
+
+export interface Balance {
+  /** Achats, frais compris. */
+  spent: number
+  /** Ventes, frais déduits. */
+  sold: number
+  /** Résultat des ventes : gagnantes moins perdantes. */
+  realized: number
+  wins: number
+  losses: number
+  bought: number
+  soldQty: number
+}
+const add = (b: Balance, x: Step) => {
+  if (x.tx.type === 'buy') { b.spent += x.cash; b.bought += x.tx.qty } else { b.sold += x.cash; b.soldQty += x.tx.qty; b.realized += x.realized; if (x.realized > 0) b.wins += x.realized; else b.losses -= x.realized }
+}
+const clean = (b: Balance): Balance => ({ ...b, spent: round(b.spent), sold: round(b.sold), realized: round(b.realized), wins: round(b.wins), losses: round(b.losses) })
+const blank = (): Balance => ({ spent: 0, sold: 0, realized: 0, wins: 0, losses: 0, bought: 0, soldQty: 0 })
+
+/** Bilan de tous les mouvements, et par année (la plus récente d'abord). */
+export function balance(txs: Transaction[]): { all: Balance; years: [string, Balance][] } {
+  const total = blank(), years = new Map<string, Balance>()
+  for (const list of groupByAsset(txs).values()) for (const x of ledger(list)) {
+    const y = x.tx.date.slice(0, 4)
+    if (!years.has(y)) years.set(y, blank())
+    add(total, x); add(years.get(y)!, x)
   }
-  return { qty, cost: round(qty ? cost : 0), realized: round(realized) }
+  return { all: clean(total), years: [...years].sort(([a], [b]) => b.localeCompare(a)).map(([y, b]) => [y, clean(b)]) }
+}
+
+/** Résultat global : ce que vaut le stock en plus de son coût, plus ce que les ventes ont rapporté, rapporté au total dépensé. */
+export function overall(t: { gain: number; realized: number }, spent: number) {
+  const result = round(t.gain + t.realized)
+  return { result, ratio: spent ? result / spent : undefined }
 }
 
 /**
@@ -63,7 +108,7 @@ export function groupByAsset(txs: Transaction[]) {
   return m
 }
 
-export function buildPositions(assets: Asset[], txs: Transaction[], quotes: Map<string, Quote>): Position[] {
+export function buildPositions(assets: Asset[], txs: Transaction[], quotes: Map<string, PricedQuote>): Position[] {
   const groups = groupByAsset(txs)
   return assets.flatMap((asset) => {
     const list = groups.get(asset.id)
@@ -91,8 +136,11 @@ export function totals(positions: Position[]) {
 
 /** Montant investi à chaque date de mouvement : reconstitué exactement, même avant l'installation de l'app. */
 export function investedSeries(txs: Transaction[]): { date: ISODate; value: number }[] {
-  const groups = [...groupByAsset(txs).values()]
-  return [...new Set(txs.map((t) => t.date))].sort().map((date) => ({
-    date, value: round(groups.reduce((s, g) => s + replay(g, date).cost, 0)),
-  }))
+  const change = new Map<ISODate, number>()
+  for (const list of groupByAsset(txs).values()) {
+    let before = 0
+    for (const x of ledger(list)) { change.set(x.tx.date, (change.get(x.tx.date) ?? 0) + x.cost - before); before = x.cost }
+  }
+  let sum = 0
+  return [...change].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, d]) => ({ date, value: round((sum += d)) }))
 }

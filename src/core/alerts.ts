@@ -1,5 +1,6 @@
-import type { AlertEvent, AlertRule, Asset, ISODate, PriceHistory, Quote } from './types.ts'
+import type { AlertEvent, AlertRule, Asset, ISODate, PriceHistory } from './types.ts'
 import { referencePrice } from './quotes.ts'
+import { signal, type PricedQuote } from './valuation.ts'
 import { money, percent } from './format.ts'
 
 export interface AlertContext {
@@ -8,7 +9,7 @@ export interface AlertContext {
   assets: Map<string, Asset>
   /** Assets concernés par les règles « tout le stock ». */
   held: string[]
-  quotes: Map<string, Quote>
+  quotes: Map<string, PricedQuote>
   history: Map<string, PriceHistory>
   avgCost: Map<string, number>
 }
@@ -28,12 +29,13 @@ export function describeRule(r: AlertRule, name?: string): string {
 }
 
 function check(rule: AlertRule, id: string, ctx: AlertContext): { hit: boolean; change?: number } | undefined {
-  const q = ctx.quotes.get(id)
-  if (!q) return undefined
+  const s = signal(ctx.quotes.get(id), ctx.history.get(id))
+  if (!s) return undefined
+  const { quote: q, history } = s
   if (rule.target === 'all' && q.price < (rule.minPrice ?? 0)) return { hit: false }
   if (rule.kind === 'above') return { hit: q.price >= rule.threshold }
   if (rule.kind === 'below') return { hit: q.price <= rule.threshold }
-  const ref = rule.window === 'cost' ? ctx.avgCost.get(id) : referencePrice(rule.window, ctx.now, q, ctx.history.get(id))
+  const ref = rule.window === 'cost' ? ctx.avgCost.get(id) : referencePrice(rule.window, ctx.now, q, history)
   if (!ref) return undefined
   const change = (q.price - ref) / ref
   const t = rule.threshold / 100 - 1e-9
@@ -57,15 +59,15 @@ export function evaluateAlerts(rules: AlertRule[], ctx: AlertContext): { rules: 
       if (fired[id]) continue
       fired[id] = ctx.now
       dirty = true
-      const a = ctx.assets.get(id), q = ctx.quotes.get(id)!
+      const a = ctx.assets.get(id), mine = ctx.quotes.get(id)!, q = mine.market ?? mine
       const up = rule.kind === 'above' || (r.change ?? -1) > 0
       events.push({
         // Identifiant déterministe : le téléphone et l'ordinateur ne créent pas deux fois la même alerte.
         id: `${rule.id}:${id}:${ctx.now}`, updatedAt: ctx.at, at: ctx.at, ruleId: rule.id, assetId: id, up, read: false,
         title: `${a?.name ?? 'Carte'} ${r.change != null ? percent(r.change) : up ? 'dépasse ton seuil' : 'passe sous ton seuil'}`,
-        body: r.change != null
+        body: (r.change != null
           ? `Cote à ${money(q.price)}, ${up ? 'en hausse' : 'en baisse'} ${windowLabel(rule.window)}.`
-          : `Cote à ${money(q.price)}, seuil fixé à ${money(rule.threshold)}.`,
+          : `Cote à ${money(q.price)}, seuil fixé à ${money(rule.threshold)}.`) + (mine.market ? ` Ta valeur notée : ${money(mine.price)}.` : ''),
       })
     }
     if (dirty) changed.push({ ...rule, fired, updatedAt: ctx.at })
