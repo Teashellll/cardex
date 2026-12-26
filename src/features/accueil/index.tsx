@@ -4,7 +4,7 @@ import { widgets } from '../../app/registry.ts'
 import { useTable } from '../../data/db.ts'
 import { refreshQuotes } from '../../data/actions.ts'
 import { useSettings } from '../../data/settings.ts'
-import { usePositions } from '../../shared/hooks.ts'
+import { useMoves, usePositions } from '../../shared/hooks.ts'
 import { openAdd } from '../../shared/AddSheet.tsx'
 import { openAsset } from '../../shared/AssetSheet.tsx'
 import { assetSubtitle } from '../../shared/labels.ts'
@@ -43,11 +43,12 @@ function Figures() {
           <li><b>Investi</b> : ce que t’ont coûté les pièces encore en stock, frais compris.</li>
           <li><b>Résultat global</b> : {signedMoney(t.gain)} sur le stock et {signedMoney(t.realized)} sur tes ventes{o.ratio != null && <>, soit {percent(o.ratio)} des {money(b.all.spent)} dépensés depuis le début</>}.</li>
           <li><b>Prix inconnu</b> : une pièce dont tu as oublié le prix compte dans la valeur, jamais dans le gain. Une pièce à 0 € est considérée comme gratuite.</li>
+          <li><b>Produit ouvert</b> : il sort du stock, et ce qu’il a coûté passe aux cartes que tu as gardées, selon leur valeur ce jour-là.</li>
           <li>Un achat ajouté avec une date passée est compté au prix payé jusqu’à sa première cote connue.</li></ul>
 }
 
 function Hero() {
-  const { totals: t, held, overall: o } = usePositions(), snaps = useTable('snapshots'), txs = useTable('transactions'), hist = useTable('history')
+  const { totals: t, held, overall: o } = usePositions(), snaps = useTable('snapshots'), txs = useMoves(), hist = useTable('history')
   const [range, setRange] = useState<Range>('90')
   const now = today()
   const best = useMemo(() => held.filter((p) => p.asset.cardId).sort((a, b) => b.value / b.qty - a.value / a.qty).slice(0, 3), [held])

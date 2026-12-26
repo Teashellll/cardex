@@ -7,6 +7,7 @@ export interface RestorePlan {
   gone: number
   changed: number
 }
+const counted = (t: TableName) => t === 'transactions' || t === 'openings'
 const content = (r: Rec) => { const { updatedAt: _, ...x } = r; return JSON.stringify(Object.entries(x).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) }
 
 /**
@@ -25,9 +26,9 @@ export function restorePlan(now: Dump, backup: Dump, at: number): RestorePlan {
       if (c && content(c) === content(r)) continue
       if (!c && r.deleted) continue
       out.push(stamp(r))
-      if (t === 'transactions') { if (r.deleted) { if (!c?.deleted) plan.gone++ } else if (!c || c.deleted) plan.back++; else plan.changed++ }
+      if (counted(t)) { if (r.deleted) { if (!c?.deleted) plan.gone++ } else if (!c || c.deleted) plan.back++; else plan.changed++ }
     }
-    for (const c of cur.values()) if (!saved.has(c.id) && !c.deleted) { out.push(stamp({ ...c, deleted: true })); if (t === 'transactions') plan.gone++ }
+    for (const c of cur.values()) if (!saved.has(c.id) && !c.deleted) { out.push(stamp({ ...c, deleted: true })); if (counted(t)) plan.gone++ }
     if (out.length) plan.writes[t] = out
   }
   return plan

@@ -1,4 +1,4 @@
-import { TABLES, VERSION, type Asset, type Dump, type MarketLinkRec, type Quote, type Rec, type Valuation } from './types.ts'
+import { TABLES, VERSION, type Asset, type Dump, type MarketLinkRec, type Opening, type Quote, type Rec, type Valuation } from './types.ts'
 import { emptyDump } from './merge.ts'
 
 /** Lecture des fichiers Cardex : reconnaître, refuser ce qui est trop récent, convertir ce qui est ancien. */
@@ -54,5 +54,7 @@ export function problems(d: Dump): string[] {
   bad([...d.quotes, ...d.valuations].filter((q) => !q.deleted && !amount(q.price)).length, 'prix illisible(s)')
   const known = new Set(d.assets.map((a) => a.id))
   bad(d.transactions.filter((t) => !t.deleted && !known.has(t.assetId)).length, 'mouvement(s) sans fiche')
+  const pulled = (c: Opening['contents'][number]) => !!c && text(c.assetId) && Number.isInteger(c.qty) && c.qty > 0 && (c.value == null || amount(c.value))
+  bad(d.openings.filter((o) => !o.deleted && !(text(o.assetId) && Number.isInteger(o.qty) && o.qty > 0 && /^\d{4}-\d\d-\d\d$/.test(o.date) && Array.isArray(o.contents) && o.contents.every(pulled))).length, 'ouverture(s) illisible(s)')
   return out
 }

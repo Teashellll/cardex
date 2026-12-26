@@ -64,7 +64,7 @@ describe('bilan', () => {
   it('sépare les années, les ventes gagnantes et perdantes', () => {
     const b = balance(txs)
     expect(b.years.map(([y]) => y)).toEqual(['2026', '2025'])
-    expect(b.years[0][1]).toEqual({ spent: 50, sold: 69, soldUnknown: 0, realized: 8, wins: 18, losses: 10, bought: 1, soldQty: 2 })
+    expect(b.years[0][1]).toEqual({ opened: 0, wasted: 0, spent: 50, sold: 69, soldUnknown: 0, realized: 8, wins: 18, losses: 10, bought: 1, soldQty: 2 })
     expect(b.all).toMatchObject({ spent: 72, sold: 69, realized: 8 })
   })
   it('résultat global = valeur + encaissé − dépensé', () => {

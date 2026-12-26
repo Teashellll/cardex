@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { useRecord, useTable } from '../data/db.ts'
+import { useRecord } from '../data/db.ts'
 import { setMarketLink } from '../data/actions.ts'
 import { getCard } from '../data/catalog/index.ts'
 import { DEMO } from '../data/env.ts'
 import { assetCondition, assetLang } from '../core/langprice.ts'
 import { Button, toast } from '../ui/kit.tsx'
 import { Check, ExternalLink, Pencil, Trash2 } from '../ui/icons.ts'
-import { useAsync, useQuote } from './hooks.ts'
+import { useAsync, useMoves, useQuote } from './hooks.ts'
 import { cleanMarketLink, langName, marketUrl } from './labels.ts'
 import type { Asset } from '../core/types.ts'
 
 /** Accès à la page Cardmarket : le lien exact collé par la personne, sinon une recherche en attendant. */
 export function MarketLink({ asset: a }: { asset: Asset }) {
-  const asset = useRecord('assets', a.id) ?? a, quote = useQuote(a.id), link = useRecord('links', a.id), txs = useTable('transactions')
+  const asset = useRecord('assets', a.id) ?? a, quote = useQuote(a.id), link = useRecord('links', a.id), txs = useMoves()
   const [open, setOpen] = useState(false), [v, setV] = useState(''), [bad, setBad] = useState(false)
   const saved = link?.url, lang = assetLang(a.id, txs), condition = assetCondition(a.id, txs)
   // Les cotes notées à la main avant cette version n'ont pas gardé l'identifiant du produit : on le retrouve.

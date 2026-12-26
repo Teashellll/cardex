@@ -3,7 +3,7 @@ import { Button, closeSheet, Field, MoneyInput, Segmented, toast } from '../ui/k
 import { cleanMarketLink, CONDITIONS, LANGS } from './labels.ts'
 import { today } from '../core/dates.ts'
 import { money, parseAmount } from '../core/format.ts'
-import { movementRefusal, refreshQuotes, saveTransaction, setMarketLink } from '../data/actions.ts'
+import { allMoves, movementRefusal, refreshQuotes, saveTransaction, setMarketLink } from '../data/actions.ts'
 import { all, get } from '../data/db.ts'
 import { lotUnit, replay } from '../core/portfolio.ts'
 import type { Asset, Transaction } from '../core/types.ts'
@@ -25,7 +25,7 @@ export function TransactionForm({ kind, resolve, asset, edit, type = 'buy', pric
   const up = (p: Partial<typeof f>) => { set({ ...f, ...p }); setError('') }
   useEffect(() => { if (type === 'sell' && !edit && price) up({ price: String(price).replace('.', ',') }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const owned = asset ? replay(all('transactions').filter((t) => t.assetId === asset.id && t.id !== edit?.id)).qty : 0
+  const owned = asset ? replay(allMoves().filter((t) => t.assetId === asset.id && t.id !== edit?.id)).qty : 0
   const qty = Number(f.qty), p = parseAmount(f.price), fees = f.fees && !unknown ? parseAmount(f.fees) : 0
   const unit = unknown ? 0 : p != null && qty > 0 ? (mode === 'total' ? lotUnit(p, qty) : p) : undefined
   const total = unit != null && fees != null ? unit * qty + (type === 'buy' ? fees : -fees) : undefined

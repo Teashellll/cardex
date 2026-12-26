@@ -1,16 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRecord, useTable } from '../data/db.ts'
 import { effectiveQuote, effectiveQuotes } from '../core/valuation.ts'
+import { movements } from '../core/openings.ts'
 import { balance, buildPositions, overall, totals } from '../core/portfolio.ts'
+
+/** Achats, ventes et mouvements déduits des ouvertures. */
+export function useMoves() {
+  const txs = useTable('transactions'), openings = useTable('openings')
+  return useMemo(() => movements(txs, openings), [txs, openings])
+}
+/** Prix retenu de chaque fiche. */
+export function useQuotes() {
+  const quotes = useTable('quotes'), noted = useTable('valuations')
+  return useMemo(() => effectiveQuotes(quotes, noted), [quotes, noted])
+}
 
 /** Stock calculé en direct à partir des mouvements et des cotes. */
 export function usePositions() {
-  const assets = useTable('assets'), txs = useTable('transactions'), quotes = useTable('quotes'), noted = useTable('valuations')
+  const assets = useTable('assets'), moves = useMoves(), quotes = useQuotes()
   return useMemo(() => {
-    const all = buildPositions(assets, txs, effectiveQuotes(quotes, noted))
-    const t = totals(all), b = balance(txs)
+    const all = buildPositions(assets, moves, quotes)
+    const t = totals(all), b = balance(moves)
     return { all, held: all.filter((p) => p.qty > 0), totals: t, balance: b, overall: overall(t, b.all.spent) }
-  }, [assets, txs, quotes, noted])
+  }, [assets, moves, quotes])
 }
 
 /** Prix retenu d'une fiche : noté à la main, sinon automatique. */

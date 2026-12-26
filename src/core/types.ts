@@ -144,6 +144,24 @@ export interface MarketLinkRec extends Rec {
   url: string
 }
 
+/** Une carte ou un item sorti d'un produit ouvert. */
+export interface Pulled {
+  assetId: string
+  qty: number
+  /** Valeur estimée à l'unité le jour de l'ouverture : sert à répartir le coût du produit. */
+  value?: number
+  condition?: string
+  lang?: string
+}
+/** Ouverture d'un produit scellé, avec tout ce qui en est sorti. Une seule ligne : elle se modifie et s'annule d'un bloc. */
+export interface Opening extends Rec {
+  assetId: string
+  qty: number
+  date: ISODate
+  note?: string
+  contents: Pulled[]
+}
+
 /** Liste des tables. Ajouter une table = une ligne ici + une entrée dans TABLES. */
 export interface Tables {
   assets: Asset
@@ -158,9 +176,10 @@ export interface Tables {
   prefs: Pref
   valuations: Valuation
   links: MarketLinkRec
+  openings: Opening
 }
 export type TableName = keyof Tables
-export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos', 'prefs', 'valuations', 'links']
+export const TABLES: TableName[] = ['assets', 'transactions', 'quotes', 'history', 'snapshots', 'alertRules', 'alertEvents', 'wishes', 'photos', 'prefs', 'valuations', 'links', 'openings']
 
 /** Format des données. L'augmenter impose une conversion dans core/schema.ts ; une app plus ancienne refusera alors d'écrire. */
 export const VERSION = 2

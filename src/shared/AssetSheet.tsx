@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { get, useRecord, useTable } from '../data/db.ts'
+import { get, useRecord } from '../data/db.ts'
 import { clearManualPrice, deleteTransaction, deletionRefusal, saveTransaction } from '../data/actions.ts'
 import { assetPanels } from '../app/registry.ts'
 import { Button, Delta, openSheet, Section, toast, closeSheet } from '../ui/kit.tsx'
@@ -9,11 +9,12 @@ import { LineChart } from '../ui/LineChart.tsx'
 import { PriceRow } from './PriceRound.tsx'
 import { TransactionForm } from './TransactionForm.tsx'
 import { openPhoto } from './PhotoPicker.tsx'
-import { usePositions, useQuote } from './hooks.ts'
+import { useMoves, usePositions, useQuote } from './hooks.ts'
 import { MarketLink } from './MarketLink.tsx'
 import { APPROX, assetSubtitle, langName, SOURCES, unknownText } from './labels.ts'
 import { today } from '../core/dates.ts'
-import { byDate } from '../core/portfolio.ts'
+import { byDate, type Move } from '../core/portfolio.ts'
+import { openOpening } from './OpeningForm.tsx'
 import { longDate, money, percent, plural, signedMoney } from '../core/format.ts'
 import { doubt } from '../core/valuation.ts'
 import type { Asset, Quote, Transaction } from '../core/types.ts'
@@ -21,6 +22,11 @@ import type { Asset, Quote, Transaction } from '../core/types.ts'
 function ManualPrice({ asset }: { asset: Asset }) {
   return <div className="stack"><PriceRow asset={asset} onSaved={closeSheet} /><p className="muted">Le prix saisi devient la valeur de ta carte. La tendance du marché continue d’être suivie à côté, et tes alertes la surveillent.</p></div>
 }
+
+/** Saisi à la main, donc modifiable tel quel. Le reste vient d'une ouverture. */
+const isEntry = (m: Move): m is Move & Transaction => m.type === 'buy' || m.type === 'sell'
+const moveTitle = (m: Move) => m.type === 'open' ? `Ouverture de ${m.qty}` : m.type === 'pull' ? `${m.qty} obtenue${m.qty > 1 ? 's' : ''} dans ${get('assets', m.from!)?.name ?? 'un produit'}, ${m.blind === 1 ? 'coût inconnu' : `coût ${money((m.cost ?? 0) / m.qty)}`}`
+  : `${m.type === 'buy' ? 'Achat' : 'Vente'} de ${m.qty} ${m.priceUnknown ? 'à un prix inconnu' : `à ${money(m.unitPrice)}`}`
 
 /** D'où vient le prix affiché, et ses réserves. */
 function origin(q: Quote, a: Asset) {
@@ -35,7 +41,7 @@ const openTx = (asset: Asset, o: { type?: 'buy' | 'sell'; edit?: Transaction; pr
 
 function AssetSheet({ id }: { id: string }) {
   const asset = useRecord('assets', id), quote = useQuote(id), history = useRecord('history', id)
-  const txs = useTable('transactions').filter((t) => t.assetId === id).sort(byDate).reverse()
+  const txs = useMoves().filter((t) => t.assetId === id).sort(byDate).reverse()
   const pos = usePositions().all.find((p) => p.asset.id === id)
   const points = useMemo(() => Object.entries(history?.points ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value })), [history])
   if (!asset) return <p>Cette fiche a été supprimée.</p>
@@ -70,8 +76,9 @@ function AssetSheet({ id }: { id: string }) {
       </Section>}
       {assetPanels().map((p) => <p.Component key={p.id} asset={asset} />)}
       <Section title={plural(txs.length, 'mouvement')}>
-        <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{t.type === 'buy' ? 'Achat' : 'Vente'} de {t.qty} {t.priceUnknown ? 'à un prix inconnu' : `à ${money(t.unitPrice)}`}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
-          <Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></li>)}</ul>
+        <ul className="lots">{txs.map((t) => <li key={t.id}><div><b>{moveTitle(t)}</b><small>{longDate(t.date)}{t.fees ? `, frais ${money(t.fees)}` : ''}{t.condition ? `, ${t.condition} ${t.lang ?? ''}` : ''}{t.note ? `, ${t.note}` : ''}</small></div>
+          {isEntry(t) ? <><Button kind="ghost" icon={Pencil} aria-label="Modifier ce mouvement" onClick={() => openTx(asset, { edit: t })} /><Button kind="ghost" icon={Trash2} aria-label="Supprimer ce mouvement" onClick={() => void del(t)} /></>
+            : <Button kind="ghost" icon={Pencil} aria-label="Modifier l’ouverture" onClick={() => { const o = get('openings', t.openingId!); if (o) openOpening({ edit: o }) }} />}</li>)}</ul>
       </Section>
     </div>
   </div>

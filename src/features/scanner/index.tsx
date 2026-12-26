@@ -6,11 +6,12 @@ import { DEMO } from '../../data/env.ts'
 import { today } from '../../core/dates.ts'
 import { parseAmount, plural } from '../../core/format.ts'
 import { toCardLike } from '../../shared/CardSheet.tsx'
+import { openOpening } from '../../shared/OpeningForm.tsx'
 import { CardSearch } from '../../shared/AddSheet.tsx'
 import { cardNumber, VARIANTS } from '../../shared/labels.ts'
 import { CardImage } from '../../ui/CardImage.tsx'
 import { Button, closeSheet, Field, MoneyInput, openSheet, Section, toast } from '../../ui/kit.tsx'
-import { Camera, ImageIcon, ScanLine, Trash2, Zap, ZapOff } from '../../ui/icons.ts'
+import { Camera, ImageIcon, PackageOpen, ScanLine, Trash2, Zap, ZapOff } from '../../ui/icons.ts'
 import { getWorker, readName, readNumber, stopWorker, type Rect, type Source } from './ocr.ts'
 import type { ScanRead } from '../../core/scan.ts'
 import type { Variant } from '../../core/types.ts'
@@ -130,6 +131,13 @@ function Page() {
     toast(`${plural(list.length, 'carte ajoutée', 'cartes ajoutées')} au stock.${doubt.length ? ` Il en reste ${doubt.length} à vérifier.` : ''}`)
     void refreshQuotes()
   }
+  /** La pile vient d'un booster ou d'un display : elle part dans une ouverture, sans prix à saisir. */
+  const toOpening = () => {
+    const list = saved.filter((r) => r.sure)
+    if (!list.length) return toast('Confirme d’abord les cartes à vérifier.')
+    const keys = new Set(list.map((r) => r.key))
+    openOpening({ scanned: list.map((r) => ({ card: r.hits[r.pick].card, variant: r.variant ?? 'normal', qty: r.qty })), onSaved: () => { setRows((l) => l.filter((r) => !keys.has(r.key))); lastCard.current = '' } })
+  }
   const noPrice = rows.filter((r) => !r.price).length, unsure = rows.filter((r) => !r.sure).length
   return <div className="page">
     <header className="pagehead"><div><h1>Scanner</h1><p className="muted">Le scanner lit le numéro en bas de la carte et le nom en haut. Vérifie l’illustration avant d’ajouter.</p></div></header>
@@ -141,7 +149,7 @@ function Page() {
       {!DEMO && <div className="row wrap center">{stream && <><Button icon={torch ? ZapOff : Zap} onClick={() => void toggleTorch()}>{torch ? 'Éteindre la lampe' : 'Lampe'}</Button><Button onClick={() => { setStream(undefined); setTorch(false); setStatus('') }}>Fermer la caméra</Button></>}<Button icon={ImageIcon} onClick={() => file.current?.click()}>Choisir des photos</Button></div>}
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; if (f?.length) void photos(f).finally(() => { e.target.value = '' }) }} />
     </div>
-    {rows.length > 0 && <Section title={`Pile de scan : ${plural(rows.length, 'carte')}`} action={<Button kind="primary" onClick={() => void saveAll()}>Tout ajouter au stock</Button>}>
+    {rows.length > 0 && <Section title={`Pile de scan : ${plural(rows.length, 'carte')}`} action={<div className="row wrap"><Button icon={PackageOpen} onClick={toOpening}>Viennent d’un produit ouvert</Button><Button kind="primary" onClick={() => void saveAll()}>Tout ajouter au stock</Button></div>}>
       {unsure > 0 && <p className="warn">{plural(unsure, 'carte')} à vérifier : compare l’image avec ta carte. Elle{unsure > 1 ? 's' : ''} ne ser{unsure > 1 ? 'ont' : 'a'} pas ajoutée{unsure > 1 ? 's' : ''} avant ta confirmation.</p>}
       {noPrice > 0 && <p className="muted">{plural(noPrice, 'carte')} sans prix : enregistrée{noPrice > 1 ? 's' : ''} avec un prix inconnu, hors du calcul du gain. Tape 0 pour une carte reçue ou sortie d’un booster.</p>}
       <ul className="scanrows">{rows.map((r) => { const c = r.hits[r.pick].card; return <li key={r.key}>

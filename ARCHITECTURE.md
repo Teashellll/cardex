@@ -21,6 +21,13 @@ tests/        core, stockage, synchronisation et veilleur ; `fiabilite` et `stoc
 2. **Le cycle de cote est une fonction sans effet de bord** (`core/daily.ts`). L'app et le veilleur l'appellent tous les deux : ils ne peuvent pas diverger.
 3. **Chaque ligne porte `updatedAt` et `deleted`.** La fusion entre appareils (`core/merge.ts`) vaut donc pour toute table, y compris les futures.
 
+## Les ouvertures
+
+- Une ouverture est **une seule ligne** (table `openings`) : produit, quantité, date, contenu avec la valeur estimée du jour. Rien n'est écrit dans `transactions`.
+- `movements` (`core/openings.ts`) en déduit deux sortes de mouvements jamais enregistrés : `open` (le produit sort au prix moyen) et `pull` (la carte entre avec sa part du coût). Tous les calculs de `core` reçoivent cette liste ; passer `transactions` seul oublierait les ouvertures.
+- Le coût est réparti selon les valeurs estimées, à parts égales si aucune n'est connue. Sans contenu, il devient une perte. Un prix inconnu le reste pour les cartes.
+- Une version de l'app qui ne connaît pas `openings` conserve la table dans le fichier partagé.
+
 ## Le scanner
 
 1. `core/print.ts` isole les caractères du décor : sur les cartes illustrées, le numéro est noir cerclé de blanc. Trois encres sont essayées (`halo`, `dark`, `light`) à plusieurs seuils.

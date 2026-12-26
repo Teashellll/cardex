@@ -9,7 +9,7 @@ const tablesOf = (d: Dump) => Object.keys(d).filter((k) => Array.isArray((d as u
 const rows = (d: Dump, t: string) => ((d as unknown as Record<string, Rec[] | undefined>)[t] ?? [])
 
 /** Tables saisies par la personne : à date strictement égale, on compare le contenu pour que tous les appareils choisissent la même ligne. */
-const TYPED = new Set(['assets', 'transactions', 'valuations', 'links', 'alertRules', 'wishes', 'prefs'])
+const TYPED = new Set(['assets', 'transactions', 'valuations', 'links', 'alertRules', 'wishes', 'prefs', 'openings'])
 
 /** Fusionne deux versions d'une même ligne. Renvoie `mine` tel quel quand l'autre n'apporte rien. */
 export function mergeRec(table: string, mine: Rec, other: Rec): Rec {

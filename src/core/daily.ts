@@ -1,5 +1,6 @@
 import type { AlertEvent, AlertRule, Dump, ISODate, PriceHistory, Quote, Snapshot, Valuation } from './types.ts'
 import { buildPositions, totals } from './portfolio.ts'
+import { movements } from './openings.ts'
 import { compactPoints, sameSeries } from './quotes.ts'
 import { effectiveQuote, effectiveQuotes } from './valuation.ts'
 import { evaluateAlerts } from './alerts.ts'
@@ -20,7 +21,7 @@ export interface DailyResult {
  * Le cycle de cote, sans effet de bord : enregistre les nouvelles cotes, complète l'historique,
  * photographie le portefeuille et évalue les alertes. Utilisé à l'identique par l'app et par le veilleur.
  */
-export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'history' | 'alertRules' | 'valuations'>, fresh: Quote[], now: ISODate, at: number, noted: Valuation[] = []): DailyResult {
+export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'history' | 'alertRules' | 'valuations'> & Partial<Pick<Dump, 'openings'>>, fresh: Quote[], now: ISODate, at: number, noted: Valuation[] = []): DailyResult {
   const autos = index(d.quotes), manuals = index(d.valuations), history = index(d.history)
   const price = (id: string) => effectiveQuote(autos.get(id), manuals.get(id))
   const changedHistory: PriceHistory[] = []
@@ -39,7 +40,7 @@ export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'h
   }
   const quotes = effectiveQuotes([...autos.values()], [...manuals.values()])
   const assets = alive(d.assets)
-  const positions = buildPositions(assets, alive(d.transactions), quotes)
+  const positions = buildPositions(assets, movements(alive(d.transactions), alive(d.openings ?? [])), quotes)
   const held = positions.filter((p) => p.qty > 0)
   const t = totals(positions)
   const alerts = evaluateAlerts(alive(d.alertRules), {
@@ -56,8 +57,8 @@ export function runDaily(d: Pick<Dump, 'assets' | 'transactions' | 'quotes' | 'h
 }
 
 /** Assets dont il faut suivre la cote : ce que l'on possède et ce que visent les alertes, y compris quand un prix est noté à la main. */
-export function assetsToQuote(d: Pick<Dump, 'assets' | 'transactions' | 'alertRules'>) {
-  const wanted = new Set(buildPositions(alive(d.assets), alive(d.transactions), new Map()).filter((p) => p.qty > 0).map((p) => p.asset.id))
+export function assetsToQuote(d: Pick<Dump, 'assets' | 'transactions' | 'alertRules'> & Partial<Pick<Dump, 'openings'>>) {
+  const wanted = new Set(buildPositions(alive(d.assets), movements(alive(d.transactions), alive(d.openings ?? [])), new Map()).filter((p) => p.qty > 0).map((p) => p.asset.id))
   for (const r of alive(d.alertRules)) if (r.enabled && r.target !== 'all') wanted.add(r.target)
   return alive(d.assets).filter((a) => wanted.has(a.id) && !a.grade && (a.cardId || a.marketId))
 }

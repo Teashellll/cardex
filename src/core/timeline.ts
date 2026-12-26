@@ -1,5 +1,5 @@
-import type { ISODate, PriceHistory, Snapshot, Transaction } from './types.ts'
-import { groupByAsset, ledger, round } from './portfolio.ts'
+import type { ISODate, PriceHistory, Snapshot } from './types.ts'
+import { groupByAsset, ledger, round, type Move } from './portfolio.ts'
 
 /** État du portefeuille à la fin d'une journée. */
 export interface DayState {
@@ -17,7 +17,7 @@ export interface DayState {
  * Un achat ajouté après coup avec une date passée est donc compté des deux côtés, valeur et investi.
  * Avant la première cote connue d'une fiche, sa valeur est son prix payé : aucun gain ni perte n'est supposé.
  */
-export function timeline(txs: Transaction[], history: PriceHistory[], dates: ISODate[]): DayState[] {
+export function timeline(txs: Move[], history: PriceHistory[], dates: ISODate[]): DayState[] {
   const days = [...new Set(dates)].sort().map((date): DayState => ({ date, value: 0, invested: 0, gain: 0, realized: 0 }))
   const byId = new Map(history.map((h) => [h.id, h]))
   for (const [id, list] of groupByAsset(txs)) {
@@ -45,7 +45,7 @@ export interface PeriodResult {
 }
 
 /** Résultat depuis `from`. undefined si rien ne permet de le calculer. */
-export function periodResult(now: { gain: number; realized: number }, txs: Transaction[], history: PriceHistory[], snapshots: Snapshot[], from: ISODate, today: ISODate): PeriodResult | undefined {
+export function periodResult(now: { gain: number; realized: number }, txs: Move[], history: PriceHistory[], snapshots: Snapshot[], from: ISODate, today: ISODate): PeriodResult | undefined {
   const total = now.gain + now.realized
   if (!txs.length) return undefined
   if (!txs.some((t) => t.date < from)) return { gain: round(total) } // tout a commencé pendant la période

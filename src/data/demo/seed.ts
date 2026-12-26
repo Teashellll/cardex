@@ -1,3 +1,4 @@
+import { movements } from '../../core/openings.ts'
 import { putRaw } from '../db.ts'
 import { getCardRef, getSeries, type CardRef } from '../catalog/index.ts'
 import { cardAssetId } from '../actions.ts'
@@ -5,7 +6,7 @@ import { demoBase, demoCard, demoSealed, demoWalk } from './prices.ts'
 import { addDays, today } from '../../core/dates.ts'
 import { buildPositions, totals } from '../../core/portfolio.ts'
 import { pickQuote } from '../../core/quotes.ts'
-import type { AlertRule, Asset, PriceHistory, Quote, Snapshot, Transaction, Variant, Wish } from '../../core/types.ts'
+import type { AlertRule, Asset, PriceHistory, Opening, Quote, Snapshot, Transaction, Variant, Wish } from '../../core/types.ts'
 
 /** Remplit la démonstration avec un stock fictif réparti sur dix mois. */
 export async function seedDemo() {
@@ -43,16 +44,21 @@ export async function seedDemo() {
   }
   txs.push({ id: 'sell1', ...rec, assetId: 'item:demo3', type: 'sell', qty: 3, unitPrice: 7.5, fees: 1.2, date: addDays(now, -9), lang: 'FR' })
 
+  // Deux boosters ouverts il y a cinq jours.
+  const pulled = ['me06-083', 'me06-029'].flatMap((id) => assets.find((a) => a.cardId === id) ?? [])
+  const openings: Opening[] = [{ id: 'open1', ...rec, assetId: 'item:demo3', qty: 2, date: addDays(now, -5), contents: pulled.map((a) => ({ assetId: a.id, qty: 1, value: history.find((h) => h.id === a.id)!.points[addDays(now, -5)], condition: 'NM', lang: 'FR' })) }]
+  const moves = movements(txs, openings)
+
   const snapshots: Snapshot[] = []
   for (let i = 290; i >= 0; i--) {
     const d = addDays(now, -i)
     const q = new Map(history.map((h) => [h.id, { id: h.id, ...rec, price: h.points[d], source: 'demo' as const, fetchedAt: at }]))
-    const t = totals(buildPositions(assets, txs.filter((x) => x.date <= d), q))
+    const t = totals(buildPositions(assets, moves.filter((x) => x.date <= d), q))
     if (t.count) snapshots.push({ id: d, ...rec, value: t.value, invested: t.invested })
   }
   const rule = (id: string, p: Partial<AlertRule>): AlertRule => ({ id, ...rec, target: 'all', kind: 'move', threshold: 5, window: 7, minPrice: 5, enabled: true, fired: {}, ...p })
   const zard = assets.find((a) => a.cardId === 'sv03.5-199')!, zq = quotes.find((q) => q.id === zard.id)!
-  await putRaw({ assets, transactions: txs, quotes, history, snapshots })
+  await putRaw({ assets, transactions: txs, openings, quotes, history, snapshots })
   await putRaw({ alertRules: [rule('demo-all', {}), rule('demo-zard', { target: zard.id, kind: 'above', threshold: Math.ceil(zq.price * 1.15 / 5) * 5 })] })
   const wish = await getCardRef('sv03.5-201')
   if (wish) await putRaw({ wishes: [{ id: wish.id, ...rec, name: wish.name, setName: wish.set.name } as Wish] })

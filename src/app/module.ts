@@ -12,8 +12,8 @@ export interface FeatureModule {
   label: string
   icon: LucideIcon
   order: number
-  /** main : barre du bas sur téléphone. more : en haut sur téléphone. Les deux sont dans le menu sur ordinateur. */
-  nav: 'main' | 'more'
+  /** main : barre du bas sur téléphone. more : en haut sur téléphone. side : menu de l'ordinateur seulement. Tous sont dans ce menu. */
+  nav: 'main' | 'more' | 'side'
   Page: ComponentType<{ param?: string }>
   /** Pastille de la navigation (hook React). */
   useBadge?: () => number

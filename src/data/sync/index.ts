@@ -63,7 +63,7 @@ export function syncNow(): Promise<void> {
 }
 
 /** Ce que tu saisis part vite ; les mises à jour automatiques peuvent attendre d'être groupées. */
-const TYPED = new Set<TableName>(['transactions', 'assets', 'valuations', 'links', 'photos', 'alertRules', 'wishes', 'prefs'])
+const TYPED = new Set<TableName>(['transactions', 'assets', 'valuations', 'links', 'photos', 'alertRules', 'wishes', 'prefs', 'openings'])
 
 export function startSync() {
   onWrite((tables) => {

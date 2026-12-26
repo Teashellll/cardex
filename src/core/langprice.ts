@@ -1,4 +1,4 @@
-import type { Transaction } from './types.ts'
+import type { Move } from './portfolio.ts'
 
 /** Offres Cardmarket les plus basses PAR LANGUE (service TCGGO, via RapidAPI). Le prix bas officiel mélange toutes les langues. */
 export const LANG_API = 'https://pokemon-tcg-api.p.rapidapi.com'
@@ -47,13 +47,13 @@ export async function fetchLangPrices(kind: LangKind, ids: number[], key: string
   return { prices, used, status: 'ok' }
 }
 
-/** Langue d'une fiche : celle du dernier achat, français par défaut. */
-export const assetLang = (assetId: string, txs: Transaction[]) => lastBuy(assetId, txs, 'lang') ?? 'FR'
-/** État d'une fiche : celui du dernier achat, Near Mint par défaut. */
-export const assetCondition = (assetId: string, txs: Transaction[]) => lastBuy(assetId, txs, 'condition') ?? 'NM'
+/** Langue d'une fiche : celle de la dernière entrée en stock, français par défaut. */
+export const assetLang = (assetId: string, txs: Move[]) => lastBuy(assetId, txs, 'lang') ?? 'FR'
+/** État d'une fiche : celui de la dernière entrée en stock, Near Mint par défaut. */
+export const assetCondition = (assetId: string, txs: Move[]) => lastBuy(assetId, txs, 'condition') ?? 'NM'
 
-function lastBuy(assetId: string, txs: Transaction[], field: 'lang' | 'condition'): string | undefined {
-  let last: Transaction | undefined
-  for (const t of txs) if (!t.deleted && t.assetId === assetId && t.type === 'buy' && t[field] && (!last || t.date > last.date || (t.date === last.date && t.updatedAt > last.updatedAt))) last = t
+function lastBuy(assetId: string, txs: Move[], field: 'lang' | 'condition'): string | undefined {
+  let last: Move | undefined
+  for (const t of txs) if (!t.deleted && t.assetId === assetId && (t.type === 'buy' || t.type === 'pull') && t[field] && (!last || t.date > last.date || (t.date === last.date && t.updatedAt > last.updatedAt))) last = t
   return last?.[field]
 }

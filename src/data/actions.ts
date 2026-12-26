@@ -6,16 +6,18 @@ import { assetsToQuote, runDaily } from '../core/daily.ts'
 import { isBasis, kindOf, type PriceBasis } from '../core/quotes.ts'
 import { assetLang } from '../core/langprice.ts'
 import { longDate, plural } from '../core/format.ts'
-import { shortfall } from '../core/portfolio.ts'
+import { groupByAsset, shortfall } from '../core/portfolio.ts'
+import { movements } from '../core/openings.ts'
 import { effectiveQuote } from '../core/valuation.ts'
 import { langEnabled, langPrices } from './langPrices.ts'
 import { fetchQuotes, fetchUsdToEur } from '../core/tcgdex.ts'
 import { today } from '../core/dates.ts'
 import { restorePlan } from '../core/restore.ts'
-import type { AlertEvent, Asset, Dump, Quote, Transaction, Valuation, Variant } from '../core/types.ts'
+import type { AlertEvent, Asset, Dump, Opening, Pulled, Quote, Transaction, Valuation, Variant } from '../core/types.ts'
 
 /** Toutes les actions métier de l'app. Les écrans n'écrivent jamais directement dans la base. */
 
+/** Identifiant stable d'une fiche carte : le même sur tous les appareils. */
 export const cardAssetId = (cardId: string, variant: Variant, grade?: string) => `card:${cardId}:${variant}${grade ? ':' + grade : ''}`
 
 function cardAsset(c: CardRef, variant: Variant, grade?: string): Omit<Asset, 'updatedAt'> {
@@ -45,22 +47,53 @@ export async function createItem(name: string, itemType: string, marketId?: numb
   await put('assets', a)
   return a as Asset
 }
-type Movement = Omit<Transaction, 'id' | 'updatedAt'> & { id?: string }
-const movementsOf = (assetId: string) => all('transactions').filter((t) => t.assetId === assetId)
+/** Tous les mouvements du stock : saisis, et déduits des ouvertures. */
+export const allMoves = () => movements(all('transactions'), all('openings'))
 
-/** Refuse un changement qui laisserait une vente sans carte à vendre. Une situation déjà fausse peut toujours être réparée. */
-function refusal(assetId: string, next: Transaction[]): string | undefined {
-  const after = shortfall(next)
-  if (after.missing <= shortfall(movementsOf(assetId)).missing) return undefined
-  return `Le ${longDate(after.date!)}, il te manquerait ${plural(after.missing, 'exemplaire')} pour cette vente. Vérifie les dates et les quantités.`
+type Movement = Omit<Transaction, 'id' | 'updatedAt'> & { id?: string }
+type Sources = { txs?: Transaction[]; openings?: Opening[] }
+
+/**
+ * Refuse un changement qui laisserait une vente ou une ouverture sans pièce en stock, sur n'importe quelle fiche :
+ * supprimer l'achat d'un display peut manquer à une carte vendue qui en est sortie. Une situation déjà fausse reste réparable.
+ */
+function refusal({ txs = all('transactions'), openings = all('openings') }: Sources): string | undefined {
+  const before = groupByAsset(allMoves())
+  for (const [id, list] of groupByAsset(movements(txs, openings))) {
+    const after = shortfall(list)
+    if (after.missing > shortfall(before.get(id) ?? []).missing) return `Le ${longDate(after.date!)}, il manquerait ${plural(after.missing, 'exemplaire')} de ${get('assets', id)?.name ?? 'cette fiche'} en stock. Vérifie les dates et les quantités.`
+  }
+  // Une fiche qui n'a plus aucune entrée disparaît de la liste ci-dessus : ses sorties y sont encore, donc rien n'échappe.
+  return undefined
 }
 export function movementRefusal(t: Movement): string | undefined {
   const id = t.id ?? 'nouveau'
-  return refusal(t.assetId, [...movementsOf(t.assetId).filter((x) => x.id !== id), { ...t, id, updatedAt: 0 }])
+  return refusal({ txs: [...all('transactions').filter((x) => x.id !== id), { ...t, id, updatedAt: 0 }] })
 }
-export const deletionRefusal = (t: Transaction) => refusal(t.assetId, movementsOf(t.assetId).filter((x) => x.id !== t.id))
+export const deletionRefusal = (t: Transaction) => refusal({ txs: all('transactions').filter((x) => x.id !== t.id) })
 export const saveTransaction = (t: Movement) => put('transactions', { ...t, id: t.id ?? uid() })
 export const deleteTransaction = (id: string) => remove('transactions', id)
+
+/** Une ligne du contenu : une fiche existante, ou une carte du catalogue pas encore en stock. */
+export interface PulledLine extends Omit<Pulled, 'assetId'> { assetId: string; card?: CardRef; variant?: Variant }
+export interface OpeningDraft { id?: string; assetId: string; qty: number; date: string; note?: string; lines: PulledLine[]; /** Achats à 0 € remplacés par cette ouverture. */ replaces?: string[] }
+
+function toOpening(d: OpeningDraft): Omit<Opening, 'updatedAt'> {
+  return { id: d.id ?? uid(), assetId: d.assetId, qty: d.qty, date: d.date, note: d.note, contents: d.lines.map(({ assetId, qty, value, condition, lang }) => ({ assetId, qty, value, condition, lang })) }
+}
+export function openingRefusal(d: OpeningDraft): string | undefined {
+  const o = { ...toOpening(d), updatedAt: 0 }
+  return refusal({ txs: all('transactions').filter((t) => !d.replaces?.includes(t.id)), openings: [...all('openings').filter((x) => x.id !== o.id), o] })
+}
+/** Enregistre l'ouverture, les fiches qui manquaient et le retrait des achats remplacés : tout passe, ou rien. */
+export async function saveOpening(d: OpeningDraft) {
+  const assets = new Map(d.lines.filter((l) => l.card && !get('assets', l.assetId)).map((l) => [l.assetId, cardAsset(l.card!, l.variant ?? 'normal')]))
+  await putAll({ assets: [...assets.values()], openings: [toOpening(d)], transactions: all('transactions').filter((t) => d.replaces?.includes(t.id)).map((t) => ({ ...t, deleted: true })) })
+  void refreshQuotes({ only: d.lines.map((l) => l.assetId) })
+}
+export const openingDeletionRefusal = (id: string) => refusal({ openings: all('openings').filter((o) => o.id !== id) })
+export const deleteOpening = (id: string) => remove('openings', id)
+export const restoreOpening = (o: Opening) => put('openings', o)
 
 /** Prix retenu d'une fiche : noté à la main, sinon automatique. */
 export const quoteOf = (id: string) => effectiveQuote(get('quotes', id), get('valuations', id))
@@ -95,7 +128,7 @@ let busy = false // évite que les écritures du cycle relancent le cycle
 async function applyDaily(fresh: Quote[], noted: Valuation[] = []) {
   if (DEMO) fresh = fresh.map((q) => ({ ...q, source: 'demo' }))
   const at = Date.now()
-  const r = runDaily({ assets: all('assets'), transactions: all('transactions'), quotes: all('quotes'), history: all('history'), alertRules: all('alertRules'), valuations: all('valuations') }, fresh, today(), at, noted)
+  const r = runDaily({ assets: all('assets'), transactions: all('transactions'), quotes: all('quotes'), history: all('history'), alertRules: all('alertRules'), valuations: all('valuations'), openings: all('openings') }, fresh, today(), at, noted)
   busy = true
   try {
     await putAll({ ...r })
@@ -110,11 +143,12 @@ let running: Promise<RefreshReport> | undefined
 export async function refreshQuotes(o: { only?: string[]; onProgress?: (d: number, t: number) => void } = {}): Promise<RefreshReport> {
   if (running && !o.only) return running
   const job = (async () => {
-    let assets = assetsToQuote({ assets: all('assets'), transactions: all('transactions'), alertRules: all('alertRules') })
+    let assets = assetsToQuote({ assets: all('assets'), transactions: all('transactions'), alertRules: all('alertRules'), openings: all('openings') })
+    const moves = allMoves()
     if (o.only) assets = assets.filter((a) => o.only!.includes(a.id))
     const sealedFile = assets.some((a) => a.marketId) ? await getSealed() : undefined
     const r = await fetchQuotes(assets, {
-      basis: getBasis(), at: Date.now(), now: today(), langPrices: langEnabled() ? langPrices : undefined, langOf: (id) => assetLang(id, all('transactions')), previous: new Map(all('quotes').map((q) => [q.id, q])), getCard, usdToEur: fetchUsdToEur, onProgress: o.onProgress,
+      basis: getBasis(), at: Date.now(), now: today(), langPrices: langEnabled() ? langPrices : undefined, langOf: (id) => assetLang(id, moves), previous: new Map(all('quotes').map((q) => [q.id, q])), getCard, usdToEur: fetchUsdToEur, onProgress: o.onProgress,
       sealed: sealedFile && new Map(sealedFile.products.map((p) => [p[0], p])), sealedDate: sealedFile?.updated,
     })
     if (r.quotes.length) await applyDaily(r.quotes)
@@ -129,7 +163,7 @@ export async function refreshQuotes(o: { only?: string[]; onProgress?: (d: numbe
 export function startAutoSnapshot() {
   let timer: ReturnType<typeof setTimeout> | undefined
   onWrite((t) => {
-    if (busy || !t.some((x) => x === 'transactions' || x === 'alertRules')) return
+    if (busy || !t.some((x) => x === 'transactions' || x === 'openings' || x === 'alertRules')) return
     clearTimeout(timer)
     timer = setTimeout(() => void applyDaily([]), 600)
   })

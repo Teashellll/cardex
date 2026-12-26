@@ -37,7 +37,7 @@ export function App() {
     <aside className="side"><div className="brand">Cardex</div>
       <SyncBadge />
       <Button kind="primary" icon={Plus} onClick={() => openAdd()}>Ajouter un achat</Button>
-      <nav aria-label="Menu">{[...main, ...more].map((m) => <NavLink key={m.id} m={m} active={m === current} />)}</nav>
+      <nav aria-label="Menu">{[...main, ...list.filter((m) => m.nav !== 'main')].map((m) => <NavLink key={m.id} m={m} active={m === current} />)}</nav>
     </aside>
     <header className="top"><div className="brand">Cardex</div><nav aria-label="Autres pages"><SyncBadge />{more.map((m) => <NavLink key={m.id} m={m} active={m === current} />)}</nav></header>
     <div className="strips">

@@ -27,7 +27,7 @@ const setStatus = (s: StorageStatus) => { status = s; statusListeners.forEach((f
 export const storageStatus = () => status
 export const useStorageStatus = () => useSyncExternalStore((f) => { statusListeners.add(f); return () => { statusListeners.delete(f) } }, storageStatus)
 
-const DB_VERSION = 4
+const DB_VERSION = 5
 const connect = () => openDB('cardex', DB_VERSION, {
   upgrade(db) {
     // Nouvelle table : augmenter DB_VERSION, les magasins manquants sont créés ici.
